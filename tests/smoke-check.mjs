@@ -28,6 +28,6 @@ for (const category of ["Network, CORS, DNS, or TLS", "Authentication rejected",
   assert.ok(js.includes(category), "missing diagnostic category: " + category);
 }
 assert.match(js, /does not prove the API key is invalid/, "network errors must not be misreported as invalid keys");
-assert.match(js, /Provider response \\(redacted\\)/, "provider diagnostic output should be marked as redacted");
+assert.ok(js.includes("Provider response (redacted):"), "provider diagnostic output should be marked as redacted");
 
 console.log("Smoke checks passed.");
