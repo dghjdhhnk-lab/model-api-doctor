@@ -9,7 +9,8 @@ A lightweight, local-first diagnostic tool for OpenAI-compatible AI model APIs.
 - Includes quick endpoint presets for OpenAI, Gemini, DeepSeek, OpenRouter, Groq, Mistral, and SiliconFlow.
 - Checks an OpenAI-compatible API endpoint and retrieves its model list.
 - Sends a small chat-completion request to verify that a model can respond.
-- Explains common HTTP errors such as 401, 403, 404, 429, and 503.
+- Produces an actionable diagnostic report for network/CORS/TLS failures, timeouts, authentication, permissions, endpoint/model mismatches, rate limits, and provider-side errors.
+- Redacts API keys and credential-like URL parameters from diagnostic output.
 - Keeps the API key in the current browser tab's memory; it is not stored by this app on a server or in local storage.
 
 ## Privacy and safety
