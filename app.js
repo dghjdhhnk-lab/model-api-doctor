@@ -65,25 +65,83 @@ function settings() {
 
 function explain(e) {
   const message = safeDiagnostic(e?.message || e);
-  let guidance = "";
-  if (/failed to fetch|networkerror|load failed/i.test(message)) {
-    guidance = "\n\nPossible causes: browser CORS policy, DNS/TLS/network failure, or unavailable host. This does not by itself prove the API key is invalid.";
-  } else if (/401|unauthorized/i.test(message)) {
-    guidance = "\n\nThe server rejected authentication. Check the key and required authentication format.";
-  } else if (/403|forbidden/i.test(message)) {
-    guidance = "\n\nThe key may lack permission for this endpoint, model, project, or account.";
-  } else if (/404|not found/i.test(message)) {
-    guidance = "\n\nThe endpoint or model may not exist. Check the exact URL and model ID.";
-  } else if (/429|rate.?limit/i.test(message)) {
-    guidance = "\n\nThe provider may have rate-limited the request or the account may have insufficient quota.";
-  } else if (/503|unavailable|overload/i.test(message)) {
-    guidance = "\n\nThe provider may be temporarily overloaded. Wait briefly and try again.";
+  const status = Number(e?.httpStatus || (message.match(/HTTP (\\d{3})/i) || [])[1] || 0);
+  let category = "Request or configuration error";
+  let confidence = "The available response is not enough to identify one cause.";
+  let checks = [];
+
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(message)) {
+    category = "Network, CORS, DNS, or TLS";
+    confidence = "The browser did not expose an HTTP response. This does not prove the API key is invalid.";
+    checks = [
+      "Confirm the API host and base URL are correct and reachable.",
+      "Check whether the provider allows browser requests from this site (CORS). If not, use a provider-supported client or a trusted local proxy.",
+      "Check DNS, VPN, firewall, certificate, and network connectivity."
+    ];
+  } else if (/timed out|aborterror/i.test(message)) {
+    category = "Request timeout";
+    confidence = "The endpoint did not respond within the app's 25-second limit.";
+    checks = [
+      "Retry once and check the provider's service status.",
+      "Verify the endpoint is correct and the provider is reachable from this network.",
+      "Try a smaller or less busy model if the timeout occurred during chat testing."
+    ];
+  } else if (status === 400) {
+    category = "Bad request";
+    confidence = "The server received the request but rejected its parameters or format.";
+    checks = ["Check the endpoint's API compatibility and required request format.", "Confirm the selected model supports /chat/completions.", "Review the provider response below for the specific invalid parameter."];
+  } else if (status === 401) {
+    category = "Authentication rejected";
+    confidence = "The server rejected the supplied credentials.";
+    checks = ["Check that the API key is copied completely and belongs to this provider.", "Check whether the provider expects Bearer authentication or a provider-specific key format.", "Confirm the key is active and has not been revoked."];
+  } else if (status === 403) {
+    category = "Permission denied";
+    confidence = "The server understood the request but refused access.";
+    checks = ["Check project, model, and endpoint permissions.", "Confirm the account is allowed to use this model or region.", "Check provider billing or account restrictions."];
+  } else if (status === 404) {
+    category = "Endpoint or model not found";
+    confidence = "The requested route or resource was not found.";
+    checks = ["Check the base URL; it should normally end in /v1 and should not include /chat/completions.", "Check whether this provider uses a different models or chat endpoint.", "Verify the exact model ID returned by /models."];
+  } else if (status === 405) {
+    category = "HTTP method not supported";
+    confidence = "The server does not accept this method on the requested route.";
+    checks = ["Confirm the provider supports the OpenAI-compatible endpoint and HTTP method.", "Check that the base URL points to the API, not a website or dashboard."];
+  } else if (status === 408 || status === 504) {
+    category = "Gateway or server timeout";
+    confidence = "The server or an upstream gateway timed out.";
+    checks = ["Retry after a short wait.", "Check provider status and network stability.", "Try a smaller model or a less busy endpoint."];
+  } else if (status === 413 || status === 415 || status === 422) {
+    category = "Request format or size rejected";
+    confidence = "The server rejected the request body, content type, or parameters.";
+    checks = ["Check the provider's accepted request schema and payload limits.", "Confirm the endpoint supports JSON chat-completion requests."];
+  } else if (status === 429) {
+    category = "Rate limit or quota";
+    confidence = "The provider is throttling the request or the account may have exhausted its quota.";
+    checks = ["Wait and retry with a lower request rate.", "Check account quota, billing, and provider rate limits.", "Check whether the model has a separate usage limit."];
+  } else if (status >= 500 || /503|unavailable|overload/i.test(message)) {
+    category = "Provider-side error";
+    confidence = "The server or an upstream service returned an error.";
+    checks = ["Retry after a short wait.", "Check the provider's service status.", "If the issue persists, share the redacted provider error with the provider's support team."];
+  } else if (/not a valid URL|use an https|enter an api base url/i.test(message)) {
+    category = "Local configuration";
+    confidence = "The URL failed local validation before a network request was sent.";
+    checks = ["Enter the documented API base URL, usually ending in /v1.", "Use HTTPS for public hosts; HTTP is allowed only for localhost.", "Do not put API credentials in the URL."];
   }
-  if (e?.requestUrl) {
-    return message + guidance + "\n\nRequest URL: " + safeUrl(e.requestUrl) +
-      "\n\nProvider response: " + safeDiagnostic(JSON.stringify(e.responseBody ?? {}, null, 2)).slice(0, 1800);
+
+  const report = [
+    "DIAGNOSTIC REPORT",
+    "Likely issue: " + category,
+    "Assessment: " + confidence,
+    "",
+    "Suggested checks:",
+    ...checks.map((item, index) => (index + 1) + ". " + item)
+  ];
+  if (e?.requestUrl) report.push("", "Request URL: " + safeUrl(e.requestUrl));
+  if (e?.responseBody !== undefined) {
+    report.push("", "Provider response (redacted):", safeDiagnostic(JSON.stringify(e.responseBody, null, 2)).slice(0, 1800));
   }
-  return message + guidance;
+  report.push("", "Raw error:", message);
+  return report.join("\\n");
 }
 
 async function request(path, options = {}) {
