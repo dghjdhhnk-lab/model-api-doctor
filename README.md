@@ -21,9 +21,12 @@ A lightweight, local-first diagnostic tool for OpenAI-compatible AI model APIs.
 ## Use
 
 1. Open the live app.
-2. Enter the provider's OpenAI-compatible API base URL (for example, a URL ending in `/v1`).
-3. Paste your API key.
-4. Choose **Check models** or **Test chat request**.
+2. Optionally choose the **OpenAI** or **Google Gemini (OpenAI-compatible)** preset. Presets fill in the base URL only.
+3. For another provider, choose **Custom / OpenAI-compatible** and enter its documented API base URL.
+4. Paste your API key.
+5. Choose **Check models** or **Test chat request**.
+
+The chat test tries up to three likely chat models from the model list. Provider-specific model capabilities can vary, so a listed model may still reject chat requests.
 
 ## Development
 
