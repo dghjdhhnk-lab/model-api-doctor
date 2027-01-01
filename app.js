@@ -226,26 +226,33 @@ modelsButton.addEventListener("click", () => run(async () => {
 chatButton.addEventListener("click", () => run(async () => {
   result("working", "Step 1/2: retrieving the model list… (maximum 25 seconds)");
   await paint();
+  const modelsStarted = performance.now();
   const listing = await request("/models");
+  const modelsElapsed = performance.now() - modelsStarted;
   const models = Array.isArray(listing.data) ? listing.data : [];
-  const candidates = chatCandidates(models);
-  if (!candidates.length) throw Error("The /models endpoint returned no suitable Gemini chat model. Check the provider's model list.");
+  const customModel = $("model-id").value.trim();
+  const candidates = customModel ? [customModel] : chatCandidates(models);
+  if (!candidates.length) throw Error("The /models endpoint returned no suitable chat model. Enter a model ID manually or check the provider's model list.");
 
+  const prompt = $("test-prompt").value.trim() || "Reply with exactly the word OK. Do not add anything else.";
   let data;
   let model;
+  let chatElapsed = 0;
   for (let i = 0; i < candidates.length; i++) {
     model = candidates[i];
     result("working", "Step 2/2: testing " + model + " (attempt " + (i + 1) + "/" + candidates.length + ")… maximum 25 seconds");
     await paint();
     try {
+      const chatStarted = performance.now();
       data = await request("/chat/completions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           model,
-          messages: [{ role: "user", content: "Reply with exactly the word OK. Do not add anything else." }],
+          messages: [{ role: "user", content: prompt }],
         })
       });
+      chatElapsed = performance.now() - chatStarted;
       break;
     } catch (e) {
       const retryable = e.httpStatus === 503 || /timed out after 25 seconds/i.test(String(e.message || ""));
@@ -278,5 +285,8 @@ chatButton.addEventListener("click", () => run(async () => {
     : "";
   result("good", "Chat request successful!\n\nTested model: " + (data.model || model) +
     "\nModel reply: " + answer.trim() + usageText +
-    "\n\nHTTP request completed successfully.");
+    "\n\nResponse timing:\n• Model list: " + (modelsElapsed / 1000).toFixed(2) + " s" +
+    "\n• Chat response: " + (chatElapsed / 1000).toFixed(2) + " s" +
+    "\n• Total test: " + ((modelsElapsed + chatElapsed) / 1000).toFixed(2) + " s" +
+    "\n\nTiming measures the full HTTP response, not first-token latency. HTTP request completed successfully.");
 }));
