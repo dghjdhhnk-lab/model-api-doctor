@@ -18,4 +18,9 @@ assert.match(js, /25_?000|25000/, "request timeout should remain configured");
 assert.doesNotMatch(js, /localStorage\s*\.|sessionStorage\s*\./,
   "API credentials must not be persisted in browser storage");
 
+for (const provider of ["openai", "gemini", "deepseek", "openrouter", "groq", "mistral", "siliconflow"]) {
+  assert.ok(html.includes('<option value="' + provider + '">'), "missing provider preset: " + provider);
+  assert.ok(js.includes(provider + ': "https://'), "missing provider base URL: " + provider);
+}
+
 console.log("Smoke checks passed.");
