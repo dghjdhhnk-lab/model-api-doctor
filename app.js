@@ -124,7 +124,6 @@ chatButton.addEventListener("click", () => run(async () => {
         body: JSON.stringify({
           model,
           messages: [{ role: "user", content: "Reply with exactly the word OK. Do not add anything else." }],
-          max_tokens: 64
         })
       });
       break;
