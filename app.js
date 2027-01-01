@@ -65,7 +65,7 @@ function settings() {
 
 function explain(e) {
   const message = safeDiagnostic(e?.message || e);
-  const status = Number(e?.httpStatus || (message.match(/HTTP (\\d{3})/i) || [])[1] || 0);
+  const status = Number(e?.httpStatus || (message.match(/HTTP (\d{3})/i) || [])[1] || 0);
   let category = "Request or configuration error";
   let confidence = "The available response is not enough to identify one cause.";
   let checks = [];
@@ -141,7 +141,7 @@ function explain(e) {
     report.push("", "Provider response (redacted):", safeDiagnostic(JSON.stringify(e.responseBody, null, 2)).slice(0, 1800));
   }
   report.push("", "Raw error:", message);
-  return report.join("\\n");
+  return report.join("\n");
 }
 
 async function request(path, options = {}) {
