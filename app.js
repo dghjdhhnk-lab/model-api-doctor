@@ -129,11 +129,13 @@ chatButton.addEventListener("click", () => run(async () => {
       });
       break;
     } catch (e) {
-      if (e.httpStatus !== 503 || i === candidates.length - 1) {
+      const retryable = e.httpStatus === 503 || /timed out after 25 seconds/i.test(String(e.message || ""));
+      if (!retryable || i === candidates.length - 1) {
         e.message = "Chat test failed using model " + model + ". " + e.message;
         throw e;
       }
-      result("working", model + " is temporarily busy (HTTP 503). Trying another available model…");
+      const reason = e.httpStatus === 503 ? "temporarily busy (HTTP 503)" : "did not respond within 25 seconds";
+      result("working", model + " " + reason + ". Trying another available model…");
       await paint();
     }
   }
