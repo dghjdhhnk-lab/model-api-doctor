@@ -6,6 +6,7 @@ A lightweight, local-first diagnostic tool for OpenAI-compatible AI model APIs.
 
 ## What it does
 
+- Includes quick endpoint presets for OpenAI, Gemini, DeepSeek, OpenRouter, Groq, Mistral, and SiliconFlow.
 - Checks an OpenAI-compatible API endpoint and retrieves its model list.
 - Sends a small chat-completion request to verify that a model can respond.
 - Explains common HTTP errors such as 401, 403, 404, 429, and 503.
@@ -21,7 +22,7 @@ A lightweight, local-first diagnostic tool for OpenAI-compatible AI model APIs.
 ## Use
 
 1. Open the live app.
-2. Optionally choose the **OpenAI** or **Google Gemini (OpenAI-compatible)** preset. Presets fill in the base URL only.
+2. Optionally choose a provider preset: **OpenAI**, **Google Gemini (OpenAI-compatible)**, **DeepSeek**, **OpenRouter**, **Groq**, **Mistral**, or **SiliconFlow**. Presets fill in the base URL only; you must supply your own API key.
 3. For another provider, choose **Custom / OpenAI-compatible** and enter its documented API base URL.
 4. Paste your API key.
 5. Choose **Check models** or **Test chat request**.
