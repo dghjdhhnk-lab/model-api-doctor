@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const html = readFileSync("index.html", "utf8");
 const js = readFileSync("app.js", "utf8");
 
-const requiredIds = ["provider", "base-url", "api-key", "models-btn", "chat-btn", "status", "output"];
+const requiredIds = ["provider", "base-url", "api-key", "models-btn", "chat-btn", "status", "output", "copy-report-btn", "copy-feedback"];
 for (const id of requiredIds) {
   assert.match(html, new RegExp(`id=["']${id}["']`), `index.html is missing #${id}`);
 }
@@ -29,5 +29,8 @@ for (const category of ["Network, CORS, DNS, or TLS", "Authentication rejected",
 }
 assert.match(js, /does not prove the API key is invalid/, "network errors must not be misreported as invalid keys");
 assert.ok(js.includes("Provider response (redacted):"), "provider diagnostic output should be marked as redacted");
+assert.match(js, /navigator\\.clipboard\\.writeText\\(report\\)/, "copy report action must use the clipboard API");
+assert.match(js, /const report = safeDiagnostic\\(output\\.textContent\\)/, "copied report must be redacted");
+assert.match(js, /copyReportButton\\.disabled = kind === "working"/, "copy must be disabled while a test is running");
 
 console.log("Smoke checks passed.");
