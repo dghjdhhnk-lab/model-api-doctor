@@ -121,7 +121,7 @@ async function run(task) {
 }
 
 function chatCandidates(models) {
-  const ids = models.map(m => String(m.id || "").replace(/^models\\//, "")).filter(Boolean);
+  const ids = models.map(m => String(m.id || "").replace(/^models\//, "")).filter(Boolean);
   const usable = ids.filter(id => !/(embedding|embed|tts|text-to-speech|imagen|image|veo|video|aqa|live|robotics|whisper|moderation)/i.test(id));
   const preferred = [
     "gpt-4o-mini", "gpt-4.1-mini", "gpt-4o", "gpt-4.1", "o4-mini", "o3-mini",
