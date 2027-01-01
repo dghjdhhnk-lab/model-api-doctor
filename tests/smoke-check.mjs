@@ -23,4 +23,11 @@ for (const provider of ["openai", "gemini", "deepseek", "openrouter", "groq", "m
   assert.ok(js.includes(provider + ': "https://'), "missing provider base URL: " + provider);
 }
 
+assert.match(js, /DIAGNOSTIC REPORT/, "structured diagnostic report is missing");
+for (const category of ["Network, CORS, DNS, or TLS", "Authentication rejected", "Permission denied", "Endpoint or model not found", "Rate limit or quota", "Provider-side error"]) {
+  assert.ok(js.includes(category), "missing diagnostic category: " + category);
+}
+assert.match(js, /does not prove the API key is invalid/, "network errors must not be misreported as invalid keys");
+assert.match(js, /Provider response \\(redacted\\)/, "provider diagnostic output should be marked as redacted");
+
 console.log("Smoke checks passed.");
