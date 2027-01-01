@@ -1,6 +1,8 @@
 const $ = id => document.getElementById(id);
 const statusEl = $("status");
 const output = $("output");
+const copyReportButton = $("copy-report-btn");
+const copyFeedback = $("copy-feedback");
 const modelsButton = $("models-btn");
 const chatButton = $("chat-btn");
 const providerSelect = $("provider");
@@ -23,9 +25,22 @@ function result(kind, message) {
   statusEl.className = "status " + kind;
   statusEl.textContent = kind === "good" ? "Success" : kind === "bad" ? "Needs attention" : "Working";
   output.textContent = message;
+  copyReportButton.disabled = kind === "working" || !message;
+  copyFeedback.textContent = kind === "working" ? "Preparing report…" : "Ready to copy. Sensitive values are redacted.";
 }
 
 const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+copyReportButton.addEventListener("click", async () => {
+  const report = safeDiagnostic(output.textContent);
+  if (!report.trim() || copyReportButton.disabled) return;
+  try {
+    await navigator.clipboard.writeText(report);
+    copyFeedback.textContent = "Copied! The redacted report is on your clipboard.";
+  } catch {
+    copyFeedback.textContent = "Clipboard access was blocked. Select the report text above and copy it manually.";
+  }
+});
 
 function safeUrl(value) {
   try {
