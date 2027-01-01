@@ -22,6 +22,27 @@ function result(kind, message) {
 
 const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
+function safeUrl(value) {
+  try {
+    const url = new URL(value);
+    for (const name of [...url.searchParams.keys()]) {
+      if (/(key|token|secret|password|auth|credential)/i.test(name)) {
+        url.searchParams.set(name, "[REDACTED]");
+      }
+    }
+    return url.toString();
+  } catch {
+    return String(value).replace(/([?&](?:[^=]*(?:key|token|secret|password|auth|credential)[^=]*)=)[^&]*/gi, "$1[REDACTED]");
+  }
+}
+
+function safeDiagnostic(value) {
+  const key = $("api-key").value.trim();
+  let text = String(value);
+  if (key) text = text.split(key).join("[REDACTED API KEY]");
+  return text.replace(/https?:\/\/[^\s"'<>]+/gi, url => safeUrl(url));
+}
+
 function settings() {
   const raw = $("base-url").value.trim();
   const key = $("api-key").value.trim();
@@ -38,7 +59,7 @@ function settings() {
 }
 
 function explain(e) {
-  const message = String(e?.message || e);
+  const message = safeDiagnostic(e?.message || e);
   let guidance = "";
   if (/failed to fetch|networkerror|load failed/i.test(message)) {
     guidance = "\n\nPossible causes: browser CORS policy, DNS/TLS/network failure, or unavailable host. This does not by itself prove the API key is invalid.";
@@ -54,8 +75,8 @@ function explain(e) {
     guidance = "\n\nThe provider may be temporarily overloaded. Wait briefly and try again.";
   }
   if (e?.requestUrl) {
-    return message + guidance + "\n\nRequest URL: " + e.requestUrl +
-      "\n\nProvider response: " + JSON.stringify(e.responseBody ?? {}, null, 2).slice(0, 1800);
+    return message + guidance + "\n\nRequest URL: " + safeUrl(e.requestUrl) +
+      "\n\nProvider response: " + safeDiagnostic(JSON.stringify(e.responseBody ?? {}, null, 2)).slice(0, 1800);
   }
   return message + guidance;
 }
@@ -73,7 +94,7 @@ async function request(path, options = {}) {
     txt = await response.text();
   } catch (e) {
     if (e.name === "AbortError") {
-      throw Error("Request timed out after 25 seconds: " + base + path + ". The API host did not return a response in time.");
+      throw Error("Request timed out after 25 seconds: " + safeUrl(base + path) + ". The API host did not return a response in time.");
     }
     throw e;
   } finally {
