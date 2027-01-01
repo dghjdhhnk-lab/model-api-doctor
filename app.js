@@ -7,7 +7,12 @@ const providerSelect = $("provider");
 const baseUrlInput = $("base-url");
 const providerBases = {
   openai: "https://api.openai.com/v1",
-  gemini: "https://generativelanguage.googleapis.com/v1beta/openai/"
+  gemini: "https://generativelanguage.googleapis.com/v1beta/openai/",
+  deepseek: "https://api.deepseek.com",
+  openrouter: "https://openrouter.ai/api/v1",
+  groq: "https://api.groq.com/openai/v1",
+  mistral: "https://api.mistral.ai/v1",
+  siliconflow: "https://api.siliconflow.cn/v1"
 };
 providerSelect.addEventListener("change", () => {
   const base = providerBases[providerSelect.value];
