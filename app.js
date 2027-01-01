@@ -1,11 +1,161 @@
-const $=id=>document.getElementById(id),statusEl=$("status"),output=$("output"),modelsButton=$("models-btn"),chatButton=$("chat-btn");
-function result(kind,message){statusEl.className="status "+kind;statusEl.textContent=kind==="good"?"Success":kind==="bad"?"Needs attention":"Working";output.textContent=message}
-const paint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-function settings(){const raw=$("base-url").value.trim(),key=$("api-key").value.trim();if(!raw)throw Error("Enter an API base URL first.");let parsed;try{parsed=new URL(raw)}catch{throw Error("The base URL is not a valid URL.")}if(!["http:","https:"].includes(parsed.protocol))throw Error("Use an http:// or https:// URL.");if(parsed.username||parsed.password)throw Error("Do not put credentials inside the URL.");return{base:raw.replace(/\/+$/,""),key}}
-function explain(e){const m=String(e?.message||e);let guidance="";if(/failed to fetch|networkerror|load failed/i.test(m))guidance="\\n\\nPossible causes: browser CORS policy, DNS/TLS/network failure, or unavailable host. This does not by itself prove the API key is invalid.";else if(/401|unauthorized/i.test(m))guidance="\\n\\nThe server rejected authentication. Check the key and required authentication format.";else if(/403|forbidden/i.test(m))guidance="\\n\\nThe key may lack permission for this endpoint, model, project, or account.";else if(/404|not found/i.test(m))guidance="\\n\\nThe endpoint or model may not exist. Check the exact URL and model ID.";else if(/429|rate.?limit/i.test(m))guidance="\\n\\nThe provider may have rate-limited the request or the account may have insufficient quota.";if(e?.requestUrl)return m+guidance+"\\n\\nRequest URL: "+e.requestUrl+"\\n\\nProvider response: "+JSON.stringify(e.responseBody??{},null,2).slice(0,1800);return m+guidance}
-async function request(path,options={}){const{base,key}=settings(),headers={Accept:"application/json",...(options.headers||{})};if(key)headers.Authorization="Bearer "+key;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);let response,txt;try{response=await fetch(base+path,{...options,headers,signal:controller.signal});txt=await response.text()}catch(e){if(e.name==="AbortError")throw Error("Request timed out after 25 seconds: "+base+path+". The API host did not return a response in time.");throw e}finally{clearTimeout(timer)}let body;try{body=txt?JSON.parse(txt):{}}catch{body={raw:txt.slice(0,1200)}}if(!response.ok){const detail=body?.error?.message||body?.message||body?.raw||response.statusText;const err=Error("HTTP "+response.status+": "+detail);err.httpStatus=response.status;err.responseBody=body;err.requestUrl=base+path;throw err}return body}
-async function run(button,task){modelsButton.disabled=chatButton.disabled=true;try{await task()}catch(e){result("bad",explain(e))}finally{modelsButton.disabled=chatButton.disabled=false}}
-function chooseChatModel(models){const ids=models.map(m=>String(m.id||"").replace(/^models\//,"")).filter(Boolean);const usable=ids.filter(id=>!/\b(tts|embedding|imagen|veo|aqa|live|robotics)\b/i.test(id));const preferred=["gemini-flash-latest","gemini-2.5-flash","gemini-2.0-flash","gemini-2.5-pro","gemini-pro-latest"];for(const name of preferred)if(usable.includes(name))return name;return usable.find(id=>/^gemini.*flash/i.test(id))||usable[0]||null}
-modelsButton.addEventListener("click",()=>run(modelsButton,async()=>{const data=await request("/models"),models=Array.isArray(data.data)?data.data:[];result("good",models.length?"Connection successful. Found "+models.length+" model(s):\n\n"+models.map(m=>"• "+(m.id||JSON.stringify(m))).join("\n"):"Endpoint responded, but no models were found in the expected data[] field.\n\n"+JSON.stringify(data,null,2).slice(0,2200))}));
-function chatCandidates(models){const ids=models.map(m=>String(m.id||"").replace(/^models\\//,"")).filter(Boolean);const usable=ids.filter(id=>!/(tts|embedding|imagen|veo|aqa|live|robotics)/i.test(id));const preferred=["gemini-flash-latest","gemini-2.5-flash","gemini-2.0-flash","gemini-2.5-pro","gemini-pro-latest"];return [...preferred.filter(id=>usable.includes(id)),...usable.filter(id=>/^gemini.*(flash|pro)/i.test(id))].filter((id,i,a)=>a.indexOf(id)===i).slice(0,3)}
-chatButton.addEventListener("click",()=>run(chatButton,async()=>{result("working","Step 1/2: retrieving the model list… (maximum 25 seconds)");await paint();const listing=await request("/models"),models=Array.isArray(listing.data)?listing.data:[],candidates=chatCandidates(models);if(!candidates.length)throw Error("The /models endpoint returned no suitable chat model. Check the provider's model list.");let data,model,lastError;for(let i=0;i<candidates.length;i++){model=candidates[i];result("working",`Step 2/2: testing ${model} (attempt ${i+1}/${candidates.length})… maximum 25 seconds`);await paint();try{data=await request("/chat/completions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model,messages:[{role:"user",content:"Reply with the single word: OK"}],max_tokens:10})});lastError=null;break}catch(e){lastError=e;if(e.httpStatus!==503||i===candidates.length-1){e.message="Chat test failed using model "+model+". "+e.message;throw e}result("working",model+" is temporarily busy (HTTP 503). Trying another available model…");await paint()}}if(lastError)throw lastError;const answer=data?.choices?.[0]?.message?.content;result("good","Chat request succeeded.\\n\\nTested model: "+model+"\\nReply: "+(typeof answer==="string"?answer:JSON.stringify(answer??data,null,2)))}));
+const $ = id => document.getElementById(id);
+const statusEl = $("status");
+const output = $("output");
+const modelsButton = $("models-btn");
+const chatButton = $("chat-btn");
+
+function result(kind, message) {
+  statusEl.className = "status " + kind;
+  statusEl.textContent = kind === "good" ? "Success" : kind === "bad" ? "Needs attention" : "Working";
+  output.textContent = message;
+}
+
+const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+
+function settings() {
+  const raw = $("base-url").value.trim();
+  const key = $("api-key").value.trim();
+  if (!raw) throw Error("Enter an API base URL first.");
+  let parsed;
+  try { parsed = new URL(raw); } catch { throw Error("The base URL is not a valid URL."); }
+  if (!["http:", "https:"].includes(parsed.protocol)) throw Error("Use an http:// or https:// URL.");
+  if (parsed.username || parsed.password) throw Error("Do not put credentials inside the URL.");
+  return { base: raw.replace(/\/+$/, ""), key };
+}
+
+function explain(e) {
+  const message = String(e?.message || e);
+  let guidance = "";
+  if (/failed to fetch|networkerror|load failed/i.test(message)) {
+    guidance = "\n\nPossible causes: browser CORS policy, DNS/TLS/network failure, or unavailable host. This does not by itself prove the API key is invalid.";
+  } else if (/401|unauthorized/i.test(message)) {
+    guidance = "\n\nThe server rejected authentication. Check the key and required authentication format.";
+  } else if (/403|forbidden/i.test(message)) {
+    guidance = "\n\nThe key may lack permission for this endpoint, model, project, or account.";
+  } else if (/404|not found/i.test(message)) {
+    guidance = "\n\nThe endpoint or model may not exist. Check the exact URL and model ID.";
+  } else if (/429|rate.?limit/i.test(message)) {
+    guidance = "\n\nThe provider may have rate-limited the request or the account may have insufficient quota.";
+  } else if (/503|unavailable|overload/i.test(message)) {
+    guidance = "\n\nThe provider may be temporarily overloaded. Wait briefly and try again.";
+  }
+  if (e?.requestUrl) {
+    return message + guidance + "\n\nRequest URL: " + e.requestUrl +
+      "\n\nProvider response: " + JSON.stringify(e.responseBody ?? {}, null, 2).slice(0, 1800);
+  }
+  return message + guidance;
+}
+
+async function request(path, options = {}) {
+  const { base, key } = settings();
+  const headers = { Accept: "application/json", ...(options.headers || {}) };
+  if (key) headers.Authorization = "Bearer " + key;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  let response;
+  let txt;
+  try {
+    response = await fetch(base + path, { ...options, headers, signal: controller.signal });
+    txt = await response.text();
+  } catch (e) {
+    if (e.name === "AbortError") {
+      throw Error("Request timed out after 25 seconds: " + base + path + ". The API host did not return a response in time.");
+    }
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+  let body;
+  try { body = txt ? JSON.parse(txt) : {}; } catch { body = { raw: txt.slice(0, 1200) }; }
+  if (!response.ok) {
+    const detail = body?.error?.message || body?.message || body?.raw || response.statusText;
+    const err = Error("HTTP " + response.status + ": " + detail);
+    err.httpStatus = response.status;
+    err.responseBody = body;
+    err.requestUrl = base + path;
+    throw err;
+  }
+  return body;
+}
+
+async function run(task) {
+  modelsButton.disabled = chatButton.disabled = true;
+  try { await task(); }
+  catch (e) { result("bad", explain(e)); }
+  finally { modelsButton.disabled = chatButton.disabled = false; }
+}
+
+function chatCandidates(models) {
+  const ids = models.map(m => String(m.id || "").replace(/^models\//, "")).filter(Boolean);
+  const usable = ids.filter(id => !/(tts|embedding|imagen|veo|aqa|live|robotics)/i.test(id));
+  const preferred = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro", "gemini-pro-latest"];
+  return [...preferred.filter(id => usable.includes(id)), ...usable.filter(id => /^gemini.*(flash|pro)/i.test(id))]
+    .filter((id, i, all) => all.indexOf(id) === i).slice(0, 3);
+}
+
+modelsButton.addEventListener("click", () => run(async () => {
+  result("working", "Retrieving the model list… (maximum 25 seconds)");
+  await paint();
+  const data = await request("/models");
+  const models = Array.isArray(data.data) ? data.data : [];
+  result("good", models.length
+    ? "Connection successful. Found " + models.length + " model(s):\n\n" + models.map(m => "• " + (m.id || JSON.stringify(m))).join("\n")
+    : "Endpoint responded, but no models were found in the expected data[] field.\n\n" + JSON.stringify(data, null, 2).slice(0, 2200));
+}));
+
+chatButton.addEventListener("click", () => run(async () => {
+  result("working", "Step 1/2: retrieving the model list… (maximum 25 seconds)");
+  await paint();
+  const listing = await request("/models");
+  const models = Array.isArray(listing.data) ? listing.data : [];
+  const candidates = chatCandidates(models);
+  if (!candidates.length) throw Error("The /models endpoint returned no suitable Gemini chat model. Check the provider's model list.");
+
+  let data;
+  let model;
+  for (let i = 0; i < candidates.length; i++) {
+    model = candidates[i];
+    result("working", "Step 2/2: testing " + model + " (attempt " + (i + 1) + "/" + candidates.length + ")… maximum 25 seconds");
+    await paint();
+    try {
+      data = await request("/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content: "Reply with exactly the word OK. Do not add anything else." }],
+          max_tokens: 64
+        })
+      });
+      break;
+    } catch (e) {
+      if (e.httpStatus !== 503 || i === candidates.length - 1) {
+        e.message = "Chat test failed using model " + model + ". " + e.message;
+        throw e;
+      }
+      result("working", model + " is temporarily busy (HTTP 503). Trying another available model…");
+      await paint();
+    }
+  }
+
+  const choice = data?.choices?.[0];
+  const message = choice?.message;
+  let answer = message?.content;
+  if (Array.isArray(answer)) {
+    answer = answer.map(part => typeof part === "string" ? part : part?.text || "").join("");
+  }
+  if (typeof answer !== "string" || !answer.trim()) {
+    const reason = choice?.finish_reason || "not provided";
+    throw Error("The API accepted the chat request, but the model returned no text. Finish reason: " + reason +
+      ". Try another model or check the provider's output-token settings.\n\nRaw response:\n" + JSON.stringify(data, null, 2).slice(0, 1800));
+  }
+
+  const usage = data?.usage;
+  const usageText = usage
+    ? "\nToken usage: " + (usage.prompt_tokens ?? "?") + " prompt / " +
+      (usage.completion_tokens ?? "?") + " completion / " + (usage.total_tokens ?? "?") + " total"
+    : "";
+  result("good", "Chat request successful!\n\nTested model: " + (data.model || model) +
+    "\nModel reply: " + answer.trim() + usageText +
+    "\n\nHTTP request completed successfully.");
+}));
