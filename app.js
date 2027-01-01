@@ -19,6 +19,10 @@ function settings() {
   let parsed;
   try { parsed = new URL(raw); } catch { throw Error("The base URL is not a valid URL."); }
   if (!["http:", "https:"].includes(parsed.protocol)) throw Error("Use an http:// or https:// URL.");
+  const localHosts = new Set(["localhost", "127.0.0.1", "::1"]);
+  if (parsed.protocol === "http:" && !localHosts.has(parsed.hostname)) {
+    throw Error("For safety, use an HTTPS API URL. Plain HTTP can expose your API key in transit. HTTP is allowed only for localhost testing.");
+  }
   if (parsed.username || parsed.password) throw Error("Do not put credentials inside the URL.");
   return { base: raw.replace(/\/+$/, ""), key };
 }
