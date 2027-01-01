@@ -11,6 +11,7 @@ A lightweight, local-first diagnostic tool for OpenAI-compatible AI model APIs.
 - Sends a small chat-completion request to verify that a model can respond.
 - Produces an actionable diagnostic report for network/CORS/TLS failures, timeouts, authentication, permissions, endpoint/model mismatches, rate limits, and provider-side errors.
 - Redacts API keys and credential-like URL parameters from diagnostic output.
+- Copies the current diagnostic report to the clipboard with one click.
 - Keeps the API key in the current browser tab's memory; it is not stored by this app on a server or in local storage.
 
 ## Privacy and safety
@@ -27,6 +28,7 @@ A lightweight, local-first diagnostic tool for OpenAI-compatible AI model APIs.
 3. For another provider, choose **Custom / OpenAI-compatible** and enter its documented API base URL.
 4. Paste your API key.
 5. Choose **Check models** or **Test chat request**.
+6. When the result appears, choose **Copy diagnostic report** to copy a redacted report you can share for troubleshooting.
 
 The chat test tries up to three likely chat models from the model list. Provider-specific model capabilities can vary, so a listed model may still reject chat requests.
 
