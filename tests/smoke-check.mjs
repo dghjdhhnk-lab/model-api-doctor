@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const html = readFileSync("index.html", "utf8");
 const js = readFileSync("app.js", "utf8");
 
-const requiredIds = ["provider", "base-url", "api-key", "models-btn", "chat-btn", "status", "output", "copy-report-btn", "copy-feedback"];
+const requiredIds = ["provider", "base-url", "api-key", "model-id", "test-prompt", "models-btn", "chat-btn", "status", "output", "copy-report-btn", "copy-feedback"];
 for (const id of requiredIds) {
   assert.match(html, new RegExp(`id=["']${id}["']`), `index.html is missing #${id}`);
 }
@@ -32,5 +32,9 @@ assert.ok(js.includes("Provider response (redacted):"), "provider diagnostic out
 assert.ok(js.includes("navigator.clipboard.writeText(report)"), "copy report action must use the clipboard API");
 assert.ok(js.includes("const report = safeDiagnostic(output.textContent)"), "copied report must be redacted");
 assert.ok(js.includes('copyReportButton.disabled = kind === "working"'), "copy must be disabled while a test is running");
+assert.ok(js.includes('const customModel = $("model-id").value.trim()'), "custom model ID must override automatic model selection");
+assert.ok(js.includes('const prompt = $("test-prompt").value.trim()'), "custom test prompt must be supported");
+assert.ok(js.includes("performance.now()"), "response timing must use a monotonic clock");
+assert.ok(js.includes("not first-token latency"), "timing report must explain that it is not TTFT");
 
 console.log("Smoke checks passed.");
