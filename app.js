@@ -3,6 +3,16 @@ const statusEl = $("status");
 const output = $("output");
 const modelsButton = $("models-btn");
 const chatButton = $("chat-btn");
+const providerSelect = $("provider");
+const baseUrlInput = $("base-url");
+const providerBases = {
+  openai: "https://api.openai.com/v1",
+  gemini: "https://generativelanguage.googleapis.com/v1beta/openai/"
+};
+providerSelect.addEventListener("change", () => {
+  const base = providerBases[providerSelect.value];
+  if (base) baseUrlInput.value = base;
+});
 
 function result(kind, message) {
   statusEl.className = "status " + kind;
@@ -90,11 +100,18 @@ async function run(task) {
 }
 
 function chatCandidates(models) {
-  const ids = models.map(m => String(m.id || "").replace(/^models\//, "")).filter(Boolean);
-  const usable = ids.filter(id => !/(tts|embedding|imagen|veo|aqa|live|robotics)/i.test(id));
-  const preferred = ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro", "gemini-pro-latest"];
-  return [...preferred.filter(id => usable.includes(id)), ...usable.filter(id => /^gemini.*(flash|pro)/i.test(id))]
-    .filter((id, i, all) => all.indexOf(id) === i).slice(0, 3);
+  const ids = models.map(m => String(m.id || "").replace(/^models\\//, "")).filter(Boolean);
+  const usable = ids.filter(id => !/(embedding|embed|tts|text-to-speech|imagen|image|veo|video|aqa|live|robotics|whisper|moderation)/i.test(id));
+  const preferred = [
+    "gpt-4o-mini", "gpt-4.1-mini", "gpt-4o", "gpt-4.1", "o4-mini", "o3-mini",
+    "gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro", "gemini-pro-latest"
+  ];
+  const ranked = [
+    ...preferred.filter(id => usable.includes(id)),
+    ...usable.filter(id => /(^gpt-|^o[1-9]-|^gemini.*(flash|pro))/i.test(id)),
+    ...usable
+  ];
+  return ranked.filter((id, i, all) => all.indexOf(id) === i).slice(0, 3);
 }
 
 modelsButton.addEventListener("click", () => run(async () => {
