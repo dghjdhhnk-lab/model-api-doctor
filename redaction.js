@@ -20,8 +20,8 @@
   function safeDiagnostic(value, apiKey = "") {
     let text = String(value);
     if (apiKey) text = text.split(apiKey).join("[REDACTED API KEY]");
-    text = text.replace(/(\b(?:authorization|proxy-authorization)\s*[:=]\s*["']?\s*)(?:bearer|basic)\s+[^\s"',;)}\]]+/gi, "$1[REDACTED]");
-    text = text.replace(/(\b(?:x-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|password|credential)\b\s*[:=]\s*["']?)[^\s"',;)}\]]+/gi, "$1[REDACTED]");
+    text = text.replace(/(\b(?:authorization|proxy-authorization)\b["']?\s*[:=]\s*["']?\s*(?:bearer|basic)\s+)[^\s"',;)}\]]+/gi, "$1[REDACTED]");
+    text = text.replace(/(\b(?:x-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|client[_-]?secret|secret|password|credential)\b["']?\s*[:=]\s*["']?)[^\s"',;)}\]]+/gi, "$1[REDACTED]");
     text = text.replace(/(\bkey\b\s*[:=]\s*["'])[^"']+(["'])/gi, "$1[REDACTED]$2");
     text = text.replace(/\bsk-[A-Za-z0-9_-]{12,}\b/g, "[REDACTED TOKEN]");
     text = text.replace(/\bAIza[A-Za-z0-9_-]{20,}\b/g, "[REDACTED TOKEN]");
