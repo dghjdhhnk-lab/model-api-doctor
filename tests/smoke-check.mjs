@@ -115,7 +115,8 @@ assert.ok(js.includes('if (line === "") dispatchEvent()'), "SSE parser must disp
 
 assert.ok(js.includes('line.startsWith("event:")'), "SSE parser must recognize named event types");
 assert.ok(js.includes('type === "error" || chunk?.error'), "SSE parser must surface provider error events and error payloads");
-assert.ok(js.includes('streamReader?.releaseLock()'), "SSE reader lock must be released after completion or failure");
+assert.ok(js.includes('streamReader.releaseLock()'), "SSE reader lock must be released after completion or failure");
+assert.ok(js.includes('await streamReader.cancel()'), "incomplete SSE readers must be cancelled before releasing the lock");
 assert.ok(js.includes('if (data === "[DONE]") { sawDoneMarker = true; return; }'), "SSE parser must record the explicit completion marker");
 assert.ok(js.includes("if (choice?.finish_reason) finishReason = choice.finish_reason"), "SSE parser must record provider finish_reason");
 assert.ok(js.includes("!sawDoneMarker && !finishReason"), "unterminated SSE streams must not be treated as successful");
