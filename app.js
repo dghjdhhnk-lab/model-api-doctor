@@ -295,6 +295,37 @@ async function streamChat(model, prompt) {
   }
 }
 
+function benchmarkFailure(e) {
+  const status = Number(e?.httpStatus || 0);
+  const body = e?.responseBody || {};
+  const detail = body?.error || body;
+  const code = String(detail?.code || detail?.status || "");
+  const message = String(detail?.message || body?.message || e?.message || "Unknown error");
+  let category = "Request failed";
+  let advice = "Check the provider response and model documentation.";
+  if (status === 404) {
+    category = "Model or route not found";
+    advice = "Confirm this exact model ID is available on the selected API endpoint and supports chat completions.";
+  } else if (status === 429) {
+    category = "Rate limit or quota";
+    advice = "Check rate limits, billing, and model-specific quotas. This error is not retried automatically.";
+  } else if (status === 503) {
+    category = "Provider temporarily unavailable";
+    advice = "The provider or an upstream service is temporarily unavailable. One retry is attempted.";
+  } else if (status === 401 || status === 403) {
+    category = "Authentication or permission";
+    advice = "Check API key validity, project permissions, and model access.";
+  } else if (status === 402 || /insufficient_quota|billing|credit balance|payment required/i.test(message)) {
+    category = "Billing or credits";
+    advice = "Check account balance, billing status, and project quota.";
+  } else if (status >= 500) {
+    category = "Provider-side server error";
+    advice = "Check provider status and retry later if the problem persists.";
+  }
+  const providerDetail = safeDiagnostic(JSON.stringify({ code: code || undefined, message }, null, 2)).slice(0, 420);
+  return { status, category, advice, providerDetail };
+}
+
 async function benchmarkModels() {
   result("working", "Step 1/2: retrieving available models…");
   await paint();
@@ -306,34 +337,64 @@ async function benchmarkModels() {
   const candidates = (customModel ? [customModel] : chatCandidates(models)).slice(0, 5);
   if (!candidates.length) throw Error("The /models endpoint returned no suitable chat model. Enter a model ID manually or check the provider's model list.");
   const prompt = $("test-prompt").value.trim() || "Reply with exactly the word OK. Do not add anything else.";
-  const rows = [];
+  const results = [];
   for (let i = 0; i < candidates.length; i++) {
     const model = candidates[i];
     result("working", "Step 2/2: streaming test " + (i + 1) + "/" + candidates.length + " — " + model);
     await paint();
-    try {
-      const measured = await streamChat(model, prompt);
-      if (!measured.answer.trim()) {
-        rows.push("✗ " + model + " — request accepted, but no text delta was received.");
-      } else if (!measured.streaming) {
-        rows.push("! " + model + " — chat works (" + (measured.elapsed / 1000).toFixed(2) + " s), but streaming was not returned; TTFT unavailable.");
-      } else {
-        rows.push("✓ " + model + " — TTFT " + (measured.ttft === null ? "not observed" : (measured.ttft / 1000).toFixed(2) + " s") +
-          " · full response " + (measured.elapsed / 1000).toFixed(2) + " s");
+    let measured;
+    let error;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        measured = await streamChat(model, prompt);
+        error = null;
+        break;
+      } catch (e) {
+        error = e;
+        if (Number(e?.httpStatus) !== 503 || attempt === 1) break;
+        result("working", model + " returned HTTP 503. Retrying once…");
+        await paint();
+        await new Promise(resolve => setTimeout(resolve, 900));
       }
-    } catch (e) {
-      const safe = safeDiagnostic(e?.message || e).replace(/\s+/g, " ").slice(0, 220);
-      rows.push("✗ " + model + " — " + safe);
+    }
+    if (error) {
+      const failure = benchmarkFailure(error);
+      results.push({ model, ok: false, status: failure.status, category: failure.category, advice: failure.advice, detail: failure.providerDetail });
+    } else if (!measured.answer.trim()) {
+      results.push({ model, ok: false, category: "Empty model response", advice: "The request was accepted, but no non-empty text delta arrived.", detail: "" });
+    } else if (!measured.streaming) {
+      results.push({ model, ok: true, streaming: false, elapsed: measured.elapsed, answer: measured.answer });
+    } else {
+      results.push({ model, ok: true, streaming: true, ttft: measured.ttft, elapsed: measured.elapsed });
     }
   }
-  const passed = rows.filter(row => row.startsWith("✓") || row.startsWith("!")).length;
+  const passed = results.filter(row => row.ok).length;
+  const ranked = results.filter(row => row.ok && row.streaming && row.ttft !== null)
+    .sort((x, y) => x.ttft - y.ttft);
+  const lines = results.map(row => {
+    if (!row.ok) return "✗ " + row.model + " — " + row.category +
+      (row.status ? " (HTTP " + row.status + ")" : "") +
+      "\n  Advice: " + row.advice +
+      (row.detail ? "\n  Provider detail: " + row.detail.replace(/\s+/g, " ") : "");
+    if (!row.streaming) return "! " + row.model + " — chat works (" + (row.elapsed / 1000).toFixed(2) + " s), but no event stream was returned; TTFT unavailable.";
+    return "✓ " + row.model + " — TTFT " + (row.ttft === null ? "not observed" : (row.ttft / 1000).toFixed(2) + " s") +
+      " · full response " + (row.elapsed / 1000).toFixed(2) + " s";
+  });
+  const rankingLines = ranked.length
+    ? ranked.map((row, index) => (index + 1) + ". " + row.model + " — " + (row.ttft / 1000).toFixed(2) + " s TTFT").join("\n")
+    : "No successful streaming model produced a measurable TTFT.";
   const report = [
     "MULTI-MODEL STREAMING & COMPATIBILITY CHECK",
     "Models endpoint: OK (" + models.length + " model(s), " + (modelsElapsed / 1000).toFixed(2) + " s)",
     "Models tested: " + candidates.length + " (maximum 5 per run)",
-    "Streaming/chat checks passed or partially passed: " + passed + "/" + candidates.length,
+    "Chat/streaming checks passed or partially passed: " + passed + "/" + candidates.length,
+    "Automatic retry: HTTP 503 only, at most once per model; HTTP 404 and 429 are not retried.",
     "",
-    ...rows,
+    "TTFT LEADERBOARD (this run; fastest first)",
+    rankingLines,
+    "",
+    "MODEL DETAILS",
+    ...lines,
     "",
     "TTFT is measured from sending the streaming request until the first non-empty content delta arrives.",
     "Full response time is measured until the HTTP stream ends. These are browser-observed timings and include network latency.",
