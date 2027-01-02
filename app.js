@@ -32,8 +32,27 @@ function result(kind, message) {
 
 const paint = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 
+function buildShareReport() {
+  const rawBase = $("base-url").value.trim();
+  const safeBase = rawBase ? safeDiagnostic(safeUrl(rawBase)) : "Not provided";
+  const provider = providerSelect.options[providerSelect.selectedIndex]?.textContent || "Custom";
+  const model = $("model-id").value.trim() || "Automatic model selection";
+  return [
+    "MODEL API DOCTOR — SHAREABLE DIAGNOSTIC",
+    "Generated: " + new Date().toLocaleString(),
+    "Provider preset: " + provider,
+    "API base URL: " + safeBase,
+    "Model: " + model,
+    "API key: [NOT INCLUDED]",
+    "Test prompt and model response are not added as separate fields.",
+    "",
+    "RESULT",
+    safeDiagnostic(output.textContent)
+  ].join("\\n");
+}
+
 copyReportButton.addEventListener("click", async () => {
-  const report = safeDiagnostic(output.textContent);
+  const report = buildShareReport();
   if (!report.trim() || copyReportButton.disabled) return;
   try {
     await navigator.clipboard.writeText(report);
