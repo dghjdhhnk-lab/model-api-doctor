@@ -450,7 +450,19 @@ function drawHealthHistoryChart(canvas, rows) {
   }
   const left = 42, right = 14, top = 18, bottom = 34, plotW = width - left - right, plotH = height - top - bottom;
   ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#a5b0c8"; ctx.strokeStyle = "#34415d"; ctx.lineWidth = 1;
-  if (!points.length) { ctx.fillText("Need 3 runs and a successful streaming TTFT sample", left, height / 2); return; }
+  if (!points.length) {
+    const message = "至少需要 3 次测试，并且包含成功的流式 TTFT 样本。";
+    const maxWidth = width - left - right, lines = []; let line = "";
+    for (const char of message) {
+      const candidate = line + char;
+      if (line && ctx.measureText(candidate).width > maxWidth) { lines.push(line); line = char; }
+      else line = candidate;
+    }
+    if (line) lines.push(line);
+    const lineHeight = 18, startY = height / 2 - (lines.length - 1) * lineHeight / 2;
+    lines.forEach((text, index) => ctx.fillText(text, left, startY + index * lineHeight));
+    return;
+  }
   for (let tick = 0; tick <= 4; tick++) {
     const score = 100 - tick * 25, y = top + plotH * tick / 4;
     ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(width - right, y); ctx.stroke(); ctx.fillText(String(score), 8, y + 4);
