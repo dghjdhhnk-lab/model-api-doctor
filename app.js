@@ -303,7 +303,10 @@ function benchmarkFailure(e) {
   const message = String(detail?.message || body?.message || e?.message || "Unknown error");
   let category = "Request failed";
   let advice = "Check the provider response and model documentation.";
-  if (status === 404) {
+  if (/timed out|timeout|超时/i.test(message) || e?.name === "AbortError") {
+    category = "Request timed out";
+    advice = "No response completed within 25 seconds. Check provider load and network conditions; retry later or test another model.";
+  } else if (status === 404) {
     category = "Model or route not found";
     advice = "Confirm this exact model ID is available on the selected API endpoint and supports chat completions.";
   } else if (status === 429) {
@@ -322,7 +325,8 @@ function benchmarkFailure(e) {
     category = "Provider-side server error";
     advice = "Check provider status and retry later if the problem persists.";
   }
-  const providerDetail = safeDiagnostic(JSON.stringify({ code: code || undefined, message }, null, 2)).slice(0, 420);
+  const usefulMessage = message.trim() && !/^HTTP \d+:?\s*$/.test(message) ? message : "The provider did not include an explanatory error message.";
+  const providerDetail = safeDiagnostic(JSON.stringify({ code: code || undefined, message: usefulMessage }, null, 2)).slice(0, 420);
   return { status, category, advice, providerDetail };
 }
 
