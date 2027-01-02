@@ -415,14 +415,16 @@ function renderStabilityOverview(rows) {
     const sorted = item.ttfts.slice().sort((a, b) => a - b);
     const middle = Math.floor(sorted.length / 2);
     const median = sorted.length ? (sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2) : null;
+    const latencyScore = median === null ? null : Math.max(0, Math.min(100, Math.round((1 - median / 3000) * 100)));
+    const healthScore = item.total >= 3 && median !== null ? Math.round(rate * 0.7 + latencyScore * 0.3) : null;
     const values = [item.provider, item.model, item.total >= 3 ? rate + "%" : "Provisional · " + rate + "%",
-      item.total, median === null ? "—" : (median / 1000).toFixed(2) + " s"];
+      healthScore === null ? "Provisional" : healthScore + "/100", item.total, median === null ? "—" : (median / 1000).toFixed(2) + " s"];
     for (const value of values) { const td = document.createElement("td"); td.textContent = value; tr.append(td); }
     body.append(tr);
   }
   const note = $("stability-note");
   if (note) note.textContent = summaries.length
-    ? "Grouped by provider and model. Stability is the observed success rate; at least 3 runs are needed before it is treated as a meaningful score. Median TTFT uses successful streaming runs only."
+    ? "Grouped by provider and model. Health score = 70% observed success rate + 30% latency score; latency score decreases linearly from 100 at 0 ms to 0 at 3000 ms TTFT. A score is shown only after at least 3 runs and a successful streaming TTFT sample. Median TTFT uses successful streaming runs only. This is a local heuristic, not a provider rating."
     : "Run benchmarks to build a local stability comparison. No API requests are made by this summary.";
 }
 
