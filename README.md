@@ -13,7 +13,7 @@ A lightweight, local-first diagnostic tool for OpenAI-compatible AI model APIs.
 - Benchmarks up to five chat models sequentially with OpenAI-compatible streaming requests, reporting TTFT (time to first non-empty content delta) and full stream duration.
 - Checks whether tested models return streaming chat output; models that accept chat but do not return an event stream are reported separately.
 - Shows a fastest-first TTFT leaderboard for successful streaming models in the current run.
-- Adds structured per-model failure categories and provider error details (with credential redaction). Automatically retries HTTP 503 once per model; HTTP 404 and 429 are not retried.
+- Adds structured per-model failure categories (including explicit 25-second timeout diagnosis) and provider error details (with credential redaction); empty provider messages are identified as missing rather than shown as blank. Automatically retries HTTP 503 once per model; HTTP 404 and 429 are not retried.
 - Produces an actionable diagnostic report for network/CORS/TLS failures, timeouts, authentication, permissions, endpoint/model mismatches, rate limits, and provider-side errors.
 - Redacts API keys and credential-like URL parameters from diagnostic output.
 - Copies the current diagnostic report to the clipboard with one click.
