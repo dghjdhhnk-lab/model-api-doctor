@@ -269,6 +269,7 @@ async function streamChat(model, prompt) {
     let finishReason = null;
     let sawDoneMarker = false;
     let done = false;
+    // Track whether the reader reached EOF so error paths cancel the stream.
     let streamFinished = false;
     const dispatchEvent = () => {
       const data = eventLines
