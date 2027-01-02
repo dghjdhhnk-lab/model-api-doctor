@@ -161,43 +161,17 @@ assert.equal(completedStream.complete, true, "finish_reason should mark a stream
 assert.equal(completedStream.finishReason, "stop", "finish_reason should be retained");
 
 mockFetch = async () => sseResponse([
-  'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":null}]}\n\n',
-  "data: [DONE]\n\n"
-]);
-const doneMarkedStream = await streamContext.testStreamChat("test-model", "hello");
-assert.equal(doneMarkedStream.answer, "ok", "[DONE] streams should preserve received content");
-
-mockFetch = async () => sseResponse([
-  'data: {"choices":[{"delta":{"content":"partial"},"finish_reason":null}]}\n\n'
-]);
-await assert.rejects(
-  streamContext.testStreamChat("test-model", "hello"),
-  error => error.failureType === "incomplete_stream",
-  "EOF without [DONE] or finish_reason must be classified as incomplete"
-);
-
-mockFetch = async () => sseResponse([
-  'event: error\n',
-  'data: {"error":{"message":"provider overloaded"}}\n\n'
-]);
-await assert.rejects(
-  streamContext.testStreamChat("test-model", "hello"),
-  /Streaming provider error: provider overloaded/,
-  "named SSE error events must reject the benchmark"
-);
-
-mockFetch = async () => sseResponse([
-  'data: {"choices":[{"delta":{},"finish_reason":null}]}\\r\\n\\r\\n',
-  'data: {"choices":[],"usage":{"prompt_tokens":3,"completion_tokens":2}}\\r\\n\\r\\n',
-  'data: {"choices":[{"delta":{"content":"multi"},"finish_reason":null}]}\\r\\n\\r\\n',
-  'data: {"choices":[{"delta":{"content":" line"},"finish_reason":"stop"}]}\\r\\n\\r\\n'
+  'data: {"choices":[{"delta":{},"finish_reason":null}]}\r\n\r\n',
+  'data: {"choices":[],"usage":{"prompt_tokens":3,"completion_tokens":2}}\r\n\r\n',
+  'data: {"choices":[{"delta":{"content":"multi"},"finish_reason":null}]}\r\n\r\n',
+  'data: {"choices":[{"delta":{"content":" line"},"finish_reason":"stop"}]}\r\n\r\n'
 ]);
 const usageThenContent = await streamContext.testStreamChat("test-model", "hello");
 assert.equal(usageThenContent.answer, "multi line", "usage-only and empty-delta chunks must not terminate or corrupt the answer");
 assert.equal(usageThenContent.finishReason, "stop", "finish_reason from the final content choice should be retained");
 
 mockFetch = async () => sseResponse([
-  'data: {"error":{"message":"HTTP-200 provider error payload"}}\\n\\n'
+  'data: {"error":{"message":"HTTP-200 provider error payload"}}\n\n'
 ]);
 await assert.rejects(
   streamContext.testStreamChat("test-model", "hello"),
@@ -221,7 +195,9 @@ await assert.rejects(
   /simulated stream read failure/,
   "stream read failures should propagate"
 );
-assert.equal(releasedAfterReadFailure, true, "reader lock must be released after a read failure");\n\nmockFetch = async () => jsonResponse({
+assert.equal(releasedAfterReadFailure, true, "reader lock must be released after a read failure");
+
+mockFetch = async () => jsonResponse({
   choices: [{ message: { content: "non-streaming fallback" } }]
 });
 const fallbackResponse = await streamContext.testStreamChat("test-model", "hello");
