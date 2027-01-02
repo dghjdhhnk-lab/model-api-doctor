@@ -48,7 +48,7 @@ function buildShareReport() {
     "",
     "RESULT",
     safeDiagnostic(output.textContent)
-  ].join("\\n");
+  ].join("\n");
 }
 
 copyReportButton.addEventListener("click", async () => {
