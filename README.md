@@ -9,7 +9,9 @@ A lightweight, local-first diagnostic tool for OpenAI-compatible AI model APIs.
 - Includes quick endpoint presets for OpenAI, Gemini, DeepSeek, OpenRouter, Groq, Mistral, and SiliconFlow.
 - Checks an OpenAI-compatible API endpoint and retrieves its model list.
 - Sends a chat-completion request with either an automatically selected model or a model ID you enter.
-- Lets you customize the test prompt and reports model-list, chat-response, and total test timing (full HTTP response time, not first-token latency).
+- Lets you customize the test prompt and reports model-list, chat-response, and total test timing for the standard non-streaming test.
+- Benchmarks up to five chat models sequentially with OpenAI-compatible streaming requests, reporting TTFT (time to first non-empty content delta) and full stream duration.
+- Checks whether tested models return streaming chat output; models that accept chat but do not return an event stream are reported separately.
 - Produces an actionable diagnostic report for network/CORS/TLS failures, timeouts, authentication, permissions, endpoint/model mismatches, rate limits, and provider-side errors.
 - Redacts API keys and credential-like URL parameters from diagnostic output.
 - Copies the current diagnostic report to the clipboard with one click.
@@ -29,7 +31,7 @@ A lightweight, local-first diagnostic tool for OpenAI-compatible AI model APIs.
 3. For another provider, choose **Custom / OpenAI-compatible** and enter its documented API base URL.
 4. Paste your API key.
 5. Optionally enter an exact model ID and customize the test prompt; leave the model ID blank to use automatic selection.
-6. Choose **Check models** or **Test chat request**. Successful chat tests include model-list and full chat-response timing.
+6. Choose **Check models**, **Test chat request**, or **Benchmark models + TTFT**. The benchmark tests up to five candidate models sequentially; enter a model ID to benchmark only that model. The standard chat test reports full HTTP response timing, while the streaming benchmark reports TTFT and full stream duration separately.
 6. When the result appears, choose **Copy diagnostic report** to copy a redacted report you can share for troubleshooting.
 
 The chat test tries up to three likely chat models from the model list. Provider-specific model capabilities can vary, so a listed model may still reject chat requests.
