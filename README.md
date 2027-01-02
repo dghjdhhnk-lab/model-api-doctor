@@ -23,7 +23,7 @@ When an API request fails, a generic error is rarely enough to explain what went
 
 - API requests go directly from your browser to the API host you enter.
 - API keys stay in the current browser tab's memory. They are not sent to a project-owned backend or saved in local storage.
-- Diagnostic reports redact API keys and credential-like URL parameters.
+- Diagnostic reports redact the active API key, credential-like URL parameters, authorization headers, common API-key/token fields, and recognizable provider tokens.
 - Benchmark history stores timing, model ID, provider preset, timestamp, and result category — never API keys, prompts, or model response text.
 - Use HTTPS for public API hosts. Plain HTTP is accepted only for localhost testing.
 - Never share API keys, authorization headers, or screenshots that expose credentials.
