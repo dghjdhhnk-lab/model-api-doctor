@@ -44,3 +44,8 @@ assert.match(js, /stream:\s*true/, "benchmark must request streaming responses")
 assert.match(js, /TTFT/, "benchmark must report first-token latency");
 assert.match(js, /slice\(0, 5\)/, "automatic benchmark should be capped at five models");
 assert.match(html, /Benchmark models \+ TTFT/, "benchmark control is missing");
+
+assert.match(js, /function benchmarkFailure\\s*\\(/, "structured benchmark error diagnosis is missing");
+assert.match(js, /HTTP 503 only, at most once per model/, "benchmark should document bounded 503 retry behavior");
+assert.match(js, /TTFT LEADERBOARD/, "benchmark should show a TTFT leaderboard");
+assert.match(js, /Rate limit or quota/, "benchmark should distinguish rate limits and quota errors");
