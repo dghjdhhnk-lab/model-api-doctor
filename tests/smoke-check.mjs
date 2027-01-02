@@ -108,6 +108,11 @@ assert.ok(js.includes('const prompt = $("test-prompt").value.trim()'), "custom t
 assert.ok(js.includes("performance.now()"), "response timing must use a monotonic clock");
 assert.ok(js.includes("not first-token latency"), "timing report must explain that it is not TTFT");
 
+assert.ok(js.includes('contentType.toLowerCase().includes("text/event-stream")'), "SSE content type matching must be case-insensitive");
+assert.ok(js.includes('eventLines.filter(line => line.startsWith("data:"))'), "SSE parser must collect data fields by event");
+assert.ok(js.includes('.join("\\n")'), "SSE parser must combine multi-line data fields before JSON parsing");
+assert.ok(js.includes('if (line === "") dispatchEvent()'), "SSE parser must dispatch complete events on blank lines");
+
 console.log("Smoke checks passed.");
 
 assert.match(js, /async function streamChat\s*\(/, "streaming chat benchmark is missing");
