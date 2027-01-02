@@ -269,6 +269,7 @@ async function streamChat(model, prompt) {
     let finishReason = null;
     let sawDoneMarker = false;
     let done = false;
+    let streamFinished = false;
     const dispatchEvent = () => {
       const data = eventLines
         .filter(line => line.startsWith("data:"))
@@ -321,6 +322,7 @@ async function streamChat(model, prompt) {
       pending = pending.slice(lineStart);
       done = part.done;
     }
+    streamFinished = true;
     if (pending) processLine(pending);
     dispatchEvent();
     if (!sawDoneMarker && !finishReason) {
@@ -339,7 +341,12 @@ async function streamChat(model, prompt) {
     throw e;
   } finally {
     clearTimeout(timer);
-    try { streamReader?.releaseLock(); } catch {}
+    if (streamReader) {
+      if (!streamFinished) {
+        try { await streamReader.cancel(); } catch {}
+      }
+      try { streamReader.releaseLock(); } catch {}
+    }
   }
 }
 
