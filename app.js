@@ -102,6 +102,14 @@ function explain(e) {
       "Verify the endpoint is correct and the provider is reachable from this network.",
       "Try a smaller or less busy model if the timeout occurred during chat testing."
     ];
+  } else if (/context_length_exceeded|maximum context|context window|too many tokens|prompt is too long/i.test(message)) {
+    category = "Context window exceeded";
+    confidence = "The prompt or conversation is larger than the model's supported context window.";
+    checks = ["Reduce the prompt or attached content size.", "Choose a model with a larger context window.", "Check whether the provider counts system prompts or hidden formatting toward the limit."];
+  } else if (status === 402 || /insufficient_quota|billing|credit balance|payment required|余额不足|额度已用尽/i.test(message)) {
+    category = "Billing or account credits";
+    confidence = "The provider appears to have rejected the request because billing, prepaid credits, or account quota needs attention.";
+    checks = ["Check the provider dashboard for remaining credits and payment status.", "Confirm this API key belongs to the billed project or workspace.", "Check whether this model has a separate paid-access requirement."];
   } else if (status === 400) {
     category = "Bad request";
     confidence = "The server received the request but rejected its parameters or format.";
