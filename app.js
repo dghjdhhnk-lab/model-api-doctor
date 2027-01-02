@@ -288,7 +288,12 @@ async function streamChat(model, prompt) {
     if (pending) consume(pending);
     return { answer, elapsed: performance.now() - started, ttft, streaming: true };
   } catch (e) {
-    if (e.name === "AbortError") throw Error("Streaming request timed out after 25 seconds: " + safeUrl(base + "/chat/completions"));
+    if (e.name === "AbortError") {
+      const timeoutError = Error("Streaming request timed out after 25 seconds: " + safeUrl(base + "/chat/completions"));
+      timeoutError.failureType = "timeout";
+      timeoutError.cause = e;
+      throw timeoutError;
+    }
     throw e;
   } finally {
     clearTimeout(timer);
@@ -303,7 +308,7 @@ function benchmarkFailure(e) {
   const message = String(detail?.message || body?.message || e?.message || "Unknown error");
   let category = "Request failed";
   let advice = "Check the provider response and model documentation.";
-  if (/timed out|timeout|超时/i.test(message) || e?.name === "AbortError") {
+  if (e?.failureType === "timeout" || /timed out|timeout|超时/i.test(message) || e?.name === "AbortError") {
     category = "Request timed out";
     advice = "No response completed within 25 seconds. Check provider load and network conditions; retry later or test another model.";
   } else if (status === 404) {
