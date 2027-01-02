@@ -377,6 +377,8 @@ function renderBenchmarkHistory() {
   const filtered = rows.filter(row => select.value === "__all__" || row.model === select.value);
   const points = filtered.filter(row => row.ok && Number.isFinite(row.ttftMs)).slice(-30);
   drawHistoryChart(canvas, points);
+  const healthCanvas = $("health-chart");
+  if (healthCanvas) drawHealthHistoryChart(healthCanvas, filtered);
   tableBody.replaceChildren();
   for (const row of filtered.slice(-12).reverse()) {
     const tr = document.createElement("tr");
@@ -426,6 +428,46 @@ function renderStabilityOverview(rows) {
   if (note) note.textContent = summaries.length
     ? "Grouped by provider and model. Health score = 70% observed success rate + 30% latency score; latency score decreases linearly from 100 at 0 ms to 0 at 3000 ms TTFT. A score is shown only after at least 3 runs and a successful streaming TTFT sample. Median TTFT uses successful streaming runs only. This is a local heuristic, not a provider rating."
     : "Run benchmarks to build a local stability comparison. No API requests are made by this summary.";
+}
+
+
+function drawHealthHistoryChart(canvas, rows) {
+  const width = Math.max(300, canvas.clientWidth || 300), height = 220, ratio = Math.max(1, window.devicePixelRatio || 1);
+  canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); canvas.style.height = height + "px";
+  const ctx = canvas.getContext("2d"); if (!ctx) return; ctx.scale(ratio, ratio); ctx.clearRect(0, 0, width, height);
+  const ordered = rows.slice().sort((a, b) => new Date(a.timestamp) - new Date(b.timestamp));
+  const history = [], points = [];
+  for (const row of ordered) {
+    history.push(row);
+    if (history.length < 3) continue;
+    const ttfts = history.filter(item => item.ok && Number.isFinite(item.ttftMs)).map(item => item.ttftMs).sort((a, b) => a - b);
+    if (!ttfts.length) continue;
+    const successes = history.filter(item => item.ok).length;
+    const middle = Math.floor(ttfts.length / 2);
+    const median = ttfts.length % 2 ? ttfts[middle] : (ttfts[middle - 1] + ttfts[middle]) / 2;
+    const latencyScore = Math.max(0, Math.min(100, Math.round((1 - median / 3000) * 100)));
+    points.push({ score: Math.round(successes / history.length * 70 + latencyScore * 0.3), timestamp: row.timestamp });
+  }
+  const left = 42, right = 14, top = 18, bottom = 34, plotW = width - left - right, plotH = height - top - bottom;
+  ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#a5b0c8"; ctx.strokeStyle = "#34415d"; ctx.lineWidth = 1;
+  if (!points.length) { ctx.fillText("Need 3 runs and a successful streaming TTFT sample", left, height / 2); return; }
+  for (let tick = 0; tick <= 4; tick++) {
+    const score = 100 - tick * 25, y = top + plotH * tick / 4;
+    ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(width - right, y); ctx.stroke(); ctx.fillText(String(score), 8, y + 4);
+  }
+  ctx.strokeStyle = "#8b9cff"; ctx.fillStyle = "#8b9cff"; ctx.lineWidth = 2; ctx.beginPath();
+  points.forEach((point, index) => {
+    const x = points.length === 1 ? left + plotW / 2 : left + plotW * index / (points.length - 1);
+    const y = top + plotH * (1 - point.score / 100);
+    if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+  points.forEach((point, index) => {
+    const x = points.length === 1 ? left + plotW / 2 : left + plotW * index / (points.length - 1);
+    const y = top + plotH * (1 - point.score / 100);
+    ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.fillStyle = "#a5b0c8"; ctx.fillText("Older", left, height - 8); ctx.fillText("Newer", width - right - 38, height - 8);
 }
 
 function drawHistoryChart(canvas, points) {
