@@ -68,6 +68,6 @@ assert.ok(js.includes("API keys, prompts, and response text are never saved"), "
 
 assert.ok(html.includes('id="stability-rows"'), "stability comparison table is missing");
 assert.ok(html.includes('id="stability-note"'), "stability explanation is missing");
-assert.match(js, /function renderStabilityOverview\\s*\\(/, "local stability summary is missing");
+assert.match(js, /function renderStabilityOverview\s*\(/, "local stability summary is missing");
 assert.match(js, /at least 3 runs/i, "stability score must disclose its minimum sample threshold");
 assert.match(js, /Median TTFT/, "provider/model comparison should report median TTFT");
