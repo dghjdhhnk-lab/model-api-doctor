@@ -32,7 +32,7 @@
   }
   function safeCsvCell(value) {
     let text = String(value ?? "");
-    if (/^[\\s\\u0000-\\u001f]*[=+\\-@]/.test(text)) text = "'" + text;
+    if (/^[\s\u0000-\u001f]*[=+\-@]/.test(text)) text = "'" + text;
     return '"' + text.replace(/"/g, '""') + '"';
   }
   root.ModelApiRedaction = Object.freeze({ safeUrl, safeDiagnostic, safeCsvCell });
