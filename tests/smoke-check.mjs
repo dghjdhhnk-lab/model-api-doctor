@@ -230,7 +230,7 @@ mockFetch = async () => ({
   headers: { get: () => "text/event-stream" },
   body: {
     getReader: () => ({
-      read: async () => ({ value: new TextEncoder().encode('data: {"error":{"message":"stop now"}}\\n\\n'), done: false }),
+      read: async () => ({ value: new TextEncoder().encode('data: {"error":{"message":"stop now"}}\n\n'), done: false }),
       cancel: async () => { cancelledAfterProviderError = true; },
       releaseLock: () => { releasedAfterProviderError = true; }
     })
