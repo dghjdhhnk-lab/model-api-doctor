@@ -62,6 +62,8 @@ for (const id of ["history-model","history-chart","health-chart","history-rows",
 assert.ok(js.includes('const HISTORY_KEY = "model-api-doctor-benchmark-history-v1"'), "local benchmark history key is missing");
 assert.ok(js.includes("function saveBenchmarkHistory("), "benchmark history persistence is missing");
 assert.ok(js.includes("function drawHistoryChart("), "TTFT trend chart is missing");
+assert.ok(js.includes('ctx.fillText(point.score + "/100"'), "health trend should label each score");
+assert.ok(js.includes("dateLabel(points[0].timestamp)"), "health trend should show time labels");
 assert.ok(js.includes("localStorage.setItem(HISTORY_KEY"), "history should be stored locally");
 assert.ok(js.includes("model-api-doctor-history.csv"), "history CSV export is missing");
 assert.ok(js.includes("API keys, prompts, and response text are never saved"), "history privacy notice is missing");
