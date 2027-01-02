@@ -155,6 +155,11 @@ mockFetch = async () => sseResponse([
   'lo"},"finish_reason":null}]}\r\n\r\n',
   'data: {"choices":[{"delta":{"content":" world"},"finish_reason":"stop"}]}\r\n\r\n'
 ]);
+const completedStream = await streamContext.testStreamChat("test-model", "hello");
+assert.equal(completedStream.answer, "hello world", "SSE chunks split across network reads should be reassembled");
+assert.equal(completedStream.complete, true, "finish_reason should mark a stream complete");
+assert.equal(completedStream.finishReason, "stop", "finish_reason should be retained");
+
 mockFetch = async () => sseResponse([
   'data: {"choices":[\r\n',
   'data:   {"delta":{"content":"CRLF + multiline"},"finish_reason":"stop"}\r\n',
@@ -163,10 +168,6 @@ mockFetch = async () => sseResponse([
 const multilineStream = await streamContext.testStreamChat("test-model", "hello");
 assert.equal(multilineStream.answer, "CRLF + multiline", "SSE multiline data fields and CRLF boundaries should be parsed correctly");
 
-const completedStream = await streamContext.testStreamChat("test-model", "hello");
-assert.equal(completedStream.answer, "hello world", "SSE chunks split across network reads should be reassembled");
-assert.equal(completedStream.complete, true, "finish_reason should mark a stream complete");
-assert.equal(completedStream.finishReason, "stop", "finish_reason should be retained");
 
 mockFetch = async () => sseResponse([
   'data: {"choices":[{"delta":{},"finish_reason":null}]}\r\n\r\n',
