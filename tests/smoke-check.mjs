@@ -121,6 +121,78 @@ assert.ok(js.includes("if (choice?.finish_reason) finishReason = choice.finish_r
 assert.ok(js.includes("!sawDoneMarker && !finishReason"), "unterminated SSE streams must not be treated as successful");
 assert.ok(js.includes('incompleteError.failureType = "incomplete_stream"'), "incomplete SSE streams must have a distinct failure type");
 
+
+const streamStart = js.indexOf("async function streamChat(");
+const streamEnd = js.indexOf("\n\nfunction benchmarkFailure", streamStart);
+assert.ok(streamStart >= 0 && streamEnd > streamStart, "streamChat implementation could not be isolated for behavioral tests");
+const streamSource = js.slice(streamStart, streamEnd) + "\nthis.testStreamChat = streamChat;";
+let mockFetch;
+const streamContext = {
+  settings: () => ({ base: "https://api.example.test/v1", key: "" }),
+  fetch: (...args) => mockFetch(...args),
+  AbortController, TextDecoder, TextEncoder, ReadableStream, URL, performance,
+  setTimeout, clearTimeout
+};
+vm.runInNewContext(streamSource, streamContext);
+const encodeStream = chunks => new ReadableStream({
+  start(controller) {
+    for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+    controller.close();
+  }
+});
+const sseResponse = chunks => ({
+  ok: true,
+  headers: { get: name => name.toLowerCase() === "content-type" ? "text/event-stream; charset=utf-8" : null },
+  body: encodeStream(chunks)
+});
+const jsonResponse = body => ({
+  ok: true,
+  headers: { get: () => "application/json" },
+  text: async () => JSON.stringify(body)
+});
+mockFetch = async () => sseResponse([
+  'data: {"choices":[{"delta":{"content":"hel',
+  'lo"},"finish_reason":null}]}\r\n\r\n',
+  'data: {"choices":[{"delta":{"content":" world"},"finish_reason":"stop"}]}\r\n\r\n'
+]);
+const completedStream = await streamContext.testStreamChat("test-model", "hello");
+assert.equal(completedStream.answer, "hello world", "SSE chunks split across network reads should be reassembled");
+assert.equal(completedStream.complete, true, "finish_reason should mark a stream complete");
+assert.equal(completedStream.finishReason, "stop", "finish_reason should be retained");
+
+mockFetch = async () => sseResponse([
+  'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":null}]}\n\n',
+  "data: [DONE]\n\n"
+]);
+const doneMarkedStream = await streamContext.testStreamChat("test-model", "hello");
+assert.equal(doneMarkedStream.answer, "ok", "[DONE] streams should preserve received content");
+
+mockFetch = async () => sseResponse([
+  'data: {"choices":[{"delta":{"content":"partial"},"finish_reason":null}]}\n\n'
+]);
+await assert.rejects(
+  streamContext.testStreamChat("test-model", "hello"),
+  error => error.failureType === "incomplete_stream",
+  "EOF without [DONE] or finish_reason must be classified as incomplete"
+);
+
+mockFetch = async () => sseResponse([
+  'event: error\n',
+  'data: {"error":{"message":"provider overloaded"}}\n\n'
+]);
+await assert.rejects(
+  streamContext.testStreamChat("test-model", "hello"),
+  /Streaming provider error: provider overloaded/,
+  "named SSE error events must reject the benchmark"
+);
+
+mockFetch = async () => jsonResponse({
+  choices: [{ message: { content: "non-streaming fallback" } }]
+});
+const fallbackResponse = await streamContext.testStreamChat("test-model", "hello");
+assert.equal(fallbackResponse.answer, "non-streaming fallback", "JSON fallback responses should remain supported");
+assert.equal(fallbackResponse.streaming, false, "JSON fallback must not be reported as streaming");
+
 console.log("Smoke checks passed.");
 
 assert.match(js, /async function streamChat\s*\(/, "streaming chat benchmark is missing");
