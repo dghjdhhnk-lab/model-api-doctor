@@ -30,5 +30,10 @@
     text = text.replace(/\bgithub_pat_[A-Za-z0-9_]{20,}\b/g, "[REDACTED TOKEN]");
     return text.replace(/https?:\/\/[^\s"'<>]+/gi, url => safeUrl(url));
   }
-  root.ModelApiRedaction = Object.freeze({ safeUrl, safeDiagnostic });
+  function safeCsvCell(value) {
+    let text = String(value ?? "");
+    if (/^[\\s\\u0000-\\u001f]*[=+\\-@]/.test(text)) text = "'" + text;
+    return '"' + text.replace(/"/g, '""') + '"';
+  }
+  root.ModelApiRedaction = Object.freeze({ safeUrl, safeDiagnostic, safeCsvCell });
 })(typeof globalThis !== "undefined" ? globalThis : this);
