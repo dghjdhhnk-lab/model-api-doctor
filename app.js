@@ -300,22 +300,28 @@ async function streamChat(model, prompt) {
         answer += piece;
       }
     };
+    const processLine = line => {
+      if (line === "") dispatchEvent();
+      else if (line.startsWith("event:")) eventType = line.slice(6).trim() || "message";
+      else if (!line.startsWith(":")) eventLines.push(line);
+    };
     while (!done) {
       const part = await reader.read();
       pending += decoder.decode(part.value || new Uint8Array(), { stream: !part.done });
-      const lines = pending.split(/\r?\n/);
-      pending = lines.pop() || "";
-      for (const line of lines) {
-        if (line === "") dispatchEvent();
-        else if (line.startsWith("event:")) eventType = line.slice(6).trim() || "message";
-        else if (!line.startsWith(":")) eventLines.push(line);
+      let lineStart = 0;
+      for (let i = 0; i < pending.length; i++) {
+        const char = pending[i];
+        if (char !== "\\r" && char !== "\\n") continue;
+        // A CR at the end of a network chunk may be the first half of CRLF.
+        if (char === "\\r" && i === pending.length - 1 && !part.done) break;
+        processLine(pending.slice(lineStart, i));
+        if (char === "\\r" && pending[i + 1] === "\\n") i++;
+        lineStart = i + 1;
       }
+      pending = pending.slice(lineStart);
       done = part.done;
     }
-    if (pending) {
-      if (pending.startsWith("event:")) eventType = pending.slice(6).trim() || "message";
-      else if (!pending.startsWith(":")) eventLines.push(pending);
-    }
+    if (pending) processLine(pending);
     dispatchEvent();
     if (!sawDoneMarker && !finishReason) {
       const incompleteError = Error("The provider closed the event stream without a [DONE] marker or finish_reason; the response may be incomplete.");
