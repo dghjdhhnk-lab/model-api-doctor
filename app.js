@@ -62,26 +62,8 @@ copyReportButton.addEventListener("click", async () => {
   }
 });
 
-function safeUrl(value) {
-  try {
-    const url = new URL(value);
-    for (const name of [...url.searchParams.keys()]) {
-      if (/(key|token|secret|password|auth|credential)/i.test(name)) {
-        url.searchParams.set(name, "[REDACTED]");
-      }
-    }
-    return url.toString();
-  } catch {
-    return String(value).replace(/([?&](?:[^=]*(?:key|token|secret|password|auth|credential)[^=]*)=)[^&]*/gi, "$1[REDACTED]");
-  }
-}
-
-function safeDiagnostic(value) {
-  const key = $("api-key").value.trim();
-  let text = String(value);
-  if (key) text = text.split(key).join("[REDACTED API KEY]");
-  return text.replace(/https?:\/\/[^\s"'<>]+/gi, url => safeUrl(url));
-}
+const { safeUrl, safeDiagnostic: redactDiagnostic } = window.ModelApiRedaction;
+const safeDiagnostic = value => redactDiagnostic(value, $("api-key").value.trim());
 
 function settings() {
   const raw = $("base-url").value.trim();
