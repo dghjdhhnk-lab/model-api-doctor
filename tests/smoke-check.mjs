@@ -168,16 +168,16 @@ mockFetch = async () => sseResponse([
 const multilineStream = await streamContext.testStreamChat("test-model", "hello");
 assert.equal(multilineStream.answer, "CRLF + multiline", "SSE multiline data fields and CRLF boundaries should be parsed correctly");
 mockFetch = async () => sseResponse([
-  ': keep-alive\\r',
-  'event: message\\rdata: {"choices":[{"delta":{"content":"CR-only"},"finish_reason":"stop"}]}\\r\\r'
+  ': keep-alive\r',
+  'event: message\rdata: {"choices":[{"delta":{"content":"CR-only"},"finish_reason":"stop"}]}\r\r'
 ]);
 const crOnlyStream = await streamContext.testStreamChat("test-model", "hello");
 assert.equal(crOnlyStream.answer, "CR-only", "SSE streams using standalone CR line endings should be parsed");
 
 mockFetch = async () => sseResponse([
-  ': heartbeat\\r',
-  '\\ndata: {"choices":[{"delta":{"content":"split-CRLF"},"finish_reason":"stop"}]}\\r',
-  '\\n\\r\\n'
+  ': heartbeat\r',
+  '\ndata: {"choices":[{"delta":{"content":"split-CRLF"},"finish_reason":"stop"}]}\r',
+  '\n\r\n'
 ]);
 const splitCrLfStream = await streamContext.testStreamChat("test-model", "hello");
 assert.equal(splitCrLfStream.answer, "split-CRLF", "CRLF delimiters split across network chunks should be parsed without losing events");
