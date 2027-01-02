@@ -49,3 +49,7 @@ assert.match(js, /function benchmarkFailure\s*\(/, "structured benchmark error d
 assert.match(js, /HTTP 503 only, at most once per model/, "benchmark should document bounded 503 retry behavior");
 assert.match(js, /TTFT LEADERBOARD/, "benchmark should show a TTFT leaderboard");
 assert.match(js, /Rate limit or quota/, "benchmark should distinguish rate limits and quota errors");
+
+assert.match(js, /category = "Request timed out"/, "timeouts should have a dedicated diagnosis");
+assert.match(js, /No response completed within 25 seconds/, "timeout advice should explain the benchmark timeout");
+assert.match(js, /did not include an explanatory error message/, "empty provider error bodies should be explained");
