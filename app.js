@@ -367,7 +367,8 @@ function saveBenchmarkHistory(results) {
 function renderBenchmarkHistory() {
   const select = $("history-model"), tableBody = $("history-rows"), note = $("history-note"), canvas = $("history-chart");
   if (!select || !tableBody || !note || !canvas) return;
-  const rows = readBenchmarkHistory(), previous = select.value;\n  renderStabilityOverview(rows);
+  const rows = readBenchmarkHistory(), previous = select.value;
+  renderStabilityOverview(rows);
   const models = [...new Set(rows.map(row => row.model))].sort();
   select.replaceChildren();
   const all = document.createElement("option"); all.value = "__all__"; all.textContent = "All models"; select.append(all);
