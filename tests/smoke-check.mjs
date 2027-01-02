@@ -58,7 +58,7 @@ assert.match(js, /did not include an explanatory error message/, "empty provider
 assert.match(js, /timeoutError\.failureType = "timeout"/, "stream timeout should carry an explicit failure type");
 assert.match(js, /e\?\.failureType === "timeout"/, "benchmark should classify explicit timeout failures");
 
-for (const id of ["history-model","history-chart","history-rows","history-note","history-export-btn","history-clear-btn"]) assert.ok(html.includes(`id="${id}"`), "history UI is missing #" + id);
+for (const id of ["history-model","history-chart","health-chart","history-rows","history-note","history-export-btn","history-clear-btn"]) assert.ok(html.includes(`id="${id}"`), "history UI is missing #" + id);
 assert.ok(js.includes('const HISTORY_KEY = "model-api-doctor-benchmark-history-v1"'), "local benchmark history key is missing");
 assert.ok(js.includes("function saveBenchmarkHistory("), "benchmark history persistence is missing");
 assert.ok(js.includes("function drawHistoryChart("), "TTFT trend chart is missing");
