@@ -18,6 +18,7 @@ When an API request fails, a generic error is rarely enough to explain what went
 - **Local benchmark history:** keep up to 200 model results in the browser, with per-model TTFT trends and provider/model comparisons.
 - **Transparent health heuristic:** compare observed success rate and TTFT latency. Scores require at least three runs and a successful streaming sample; this is a project-defined heuristic, not an official provider rating.
 - **Shareable diagnostics:** copy an AI/support-ready report with provider, endpoint, and model context; API keys are explicitly excluded. Export benchmark history as CSV.
+- CSV exports neutralize formula-like cell values to reduce spreadsheet formula-injection risk.
 
 ## Privacy and security
 
