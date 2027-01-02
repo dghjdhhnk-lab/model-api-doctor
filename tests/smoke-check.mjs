@@ -54,7 +54,7 @@ assert.equal(safeCsvCell("normal model"), '"normal model"', "ordinary CSV values
 assert.equal(safeCsvCell('say "hello"'), '"say ""hello"""', "CSV quotes must be escaped");
 for (const dangerous of ["=1+1", "+SUM(A1:A2)", "-1+2", "@cmd", "  =1+1", "\\t=1+1", "\\r=1+1"]) {
   const cell = safeCsvCell(dangerous);
-  assert.ok(cell.startsWith('"\\'"), "spreadsheet formula-like CSV cells must be prefixed with an apostrophe");
+  assert.ok(cell.startsWith("\"'"), "spreadsheet formula-like CSV cells must be prefixed with an apostrophe");
 }
 
 for (const provider of ["openai", "gemini", "deepseek", "openrouter", "groq", "mistral", "siliconflow"]) {
