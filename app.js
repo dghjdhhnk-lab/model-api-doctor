@@ -343,7 +343,26 @@ const HISTORY_LIMIT = 200;
 function readBenchmarkHistory() {
   try {
     const rows = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-    return Array.isArray(rows) ? rows.filter(row => row && typeof row.model === "string" && typeof row.timestamp === "string" && typeof row.ok === "boolean").slice(-HISTORY_LIMIT) : [];
+    if (!Array.isArray(rows)) return [];
+    return rows.filter(row =>
+      row && typeof row.model === "string" && row.model.trim().length > 0 &&
+      typeof row.timestamp === "string" && row.timestamp.length <= 64 &&
+      Number.isFinite(Date.parse(row.timestamp)) && typeof row.ok === "boolean"
+    ).slice(-HISTORY_LIMIT).map(row => {
+      const boundedNumber = value =>
+        Number.isFinite(value) && value >= 0 && value <= 86_400_000 ? Math.round(value) : null;
+      return {
+        timestamp: row.timestamp,
+        provider: typeof row.provider === "string" && row.provider.trim()
+          ? row.provider.trim().slice(0, 80) : "custom",
+        model: row.model.trim().slice(0, 160),
+        ok: row.ok,
+        category: typeof row.category === "string" && row.category.trim()
+          ? row.category.trim().slice(0, 100) : (row.ok ? "Success" : "Failed"),
+        ttftMs: row.ok ? boundedNumber(row.ttftMs) : null,
+        elapsedMs: boundedNumber(row.elapsedMs)
+      };
+    });
   } catch { return []; }
 }
 
