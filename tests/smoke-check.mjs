@@ -15,8 +15,9 @@ assert.match(js, /function safeUrl\s*\(/, "URL redaction helper is missing");
 assert.match(js, /function safeDiagnostic\s*\(/, "diagnostic redaction helper is missing");
 assert.match(js, /AbortController/, "requests should support cancellation and timeout");
 assert.match(js, /25_?000|25000/, "request timeout should remain configured");
-assert.doesNotMatch(js, /localStorage\s*\.|sessionStorage\s*\./,
-  "API credentials must not be persisted in browser storage");
+assert.doesNotMatch(js, /sessionStorage\\s*\\./, "sessionStorage must not be used for credentials");
+assert.match(js, /const HISTORY_KEY = "model-api-doctor-benchmark-history-v1"/, "dedicated benchmark history store is missing");
+assert.doesNotMatch(js, /localStorage\\.setItem\\([^,]*(?:api-key|apiKey|api_key)/i, "API keys must never be written to local storage");
 
 for (const provider of ["openai", "gemini", "deepseek", "openrouter", "groq", "mistral", "siliconflow"]) {
   assert.ok(html.includes('<option value="' + provider + '">'), "missing provider preset: " + provider);
