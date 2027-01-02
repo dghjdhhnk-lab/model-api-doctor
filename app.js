@@ -232,6 +232,7 @@ async function streamChat(model, prompt) {
   const timer = setTimeout(() => controller.abort(), 25000);
   const started = performance.now();
   let response;
+  let streamReader;
   try {
     response = await fetch(base + "/chat/completions", {
       method: "POST", headers, signal: controller.signal,
@@ -258,9 +259,11 @@ async function streamChat(model, prompt) {
     }
     if (!response.body) throw Error("The server declared an event stream but the browser could not read its response body.");
     const reader = response.body.getReader();
+    streamReader = reader;
     const decoder = new TextDecoder();
     let pending = "";
     let eventLines = [];
+    let eventType = "message";
     let answer = "";
     let ttft = null;
     let done = false;
@@ -269,10 +272,21 @@ async function streamChat(model, prompt) {
         .filter(line => line.startsWith("data:"))
         .map(line => line.slice(5).replace(/^ /, ""))
         .join("\n");
+      const type = eventType;
       eventLines = [];
+      eventType = "message";
       if (!data || data === "[DONE]") return;
       let chunk;
-      try { chunk = JSON.parse(data); } catch { return; }
+      try { chunk = JSON.parse(data); } catch {
+        if (type === "error") throw Error("The provider sent an unreadable streaming error event.");
+        return;
+      }
+      if (type === "error" || chunk?.error) {
+        const detail = chunk?.error?.message || chunk?.message || data;
+        const err = Error("Streaming provider error: " + detail);
+        err.responseBody = chunk;
+        throw err;
+      }
       const delta = chunk?.choices?.[0]?.delta?.content;
       const piece = typeof delta === "string" ? delta :
         Array.isArray(delta) ? delta.map(part => typeof part === "string" ? part : part?.text || "").join("") : "";
@@ -288,11 +302,15 @@ async function streamChat(model, prompt) {
       pending = lines.pop() || "";
       for (const line of lines) {
         if (line === "") dispatchEvent();
+        else if (line.startsWith("event:")) eventType = line.slice(6).trim() || "message";
         else if (!line.startsWith(":")) eventLines.push(line);
       }
       done = part.done;
     }
-    if (pending) eventLines.push(pending);
+    if (pending) {
+      if (pending.startsWith("event:")) eventType = pending.slice(6).trim() || "message";
+      else if (!pending.startsWith(":")) eventLines.push(pending);
+    }
     dispatchEvent();
     return { answer, elapsed: performance.now() - started, ttft, streaming: true };
   } catch (e) {
@@ -305,6 +323,7 @@ async function streamChat(model, prompt) {
     throw e;
   } finally {
     clearTimeout(timer);
+    try { streamReader?.releaseLock(); } catch {}
   }
 }
 
