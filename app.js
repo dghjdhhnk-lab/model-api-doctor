@@ -25,7 +25,7 @@ providerSelect.addEventListener("change", () => {
 function result(kind, message) {
   statusEl.className = "status " + kind;
   statusEl.textContent = kind === "good" ? "Success" : kind === "bad" ? "Needs attention" : "Working";
-  output.textContent = message;
+  output.textContent = safeDiagnostic(message);
   copyReportButton.disabled = kind === "working" || !message;
   copyFeedback.textContent = kind === "working" ? "Preparing report…" : "Ready to copy. Sensitive values are redacted.";
 }
@@ -40,9 +40,9 @@ function buildShareReport() {
   return [
     "MODEL API DOCTOR — SHAREABLE DIAGNOSTIC",
     "Generated: " + new Date().toLocaleString(),
-    "Provider preset: " + provider,
+    "Provider preset: " + safeDiagnostic(provider),
     "API base URL: " + safeBase,
-    "Model: " + model,
+    "Model: " + safeDiagnostic(model),
     "API key: [NOT INCLUDED]",
     "Test prompt and model response are not added as separate fields.",
     "",
