@@ -6,3 +6,5 @@ textarea{width:100%;min-height:88px;resize:vertical;border:1px solid #3a4868;bac
 
 /* Keep the provider comparison readable on narrow screens; allow intentional horizontal scrolling. */
 .stability-table{min-width:560px}.history-table-wrap{max-width:100%;overscroll-behavior-x:contain}.history-table-wrap::-webkit-scrollbar{height:6px}.history-table-wrap::-webkit-scrollbar-thumb{background:#3a4868;border-radius:99px}@media(max-width:520px){.stability-table th,.stability-table td{padding:10px 9px}.stability-table{font-size:.8rem}}
+
+.quick-flow{margin-top:18px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#10182b;color:#d4dcf1;font-size:.88rem}.quick-flow strong{color:var(--text)}.quick-flow ol{margin:6px 0 0;padding-left:20px}.quick-flow li{margin:3px 0}
