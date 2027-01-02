@@ -186,7 +186,42 @@ await assert.rejects(
   "named SSE error events must reject the benchmark"
 );
 
-mockFetch = async () => jsonResponse({
+mockFetch = async () => sseResponse([
+  'data: {"choices":[{"delta":{},"finish_reason":null}]}\\r\\n\\r\\n',
+  'data: {"choices":[],"usage":{"prompt_tokens":3,"completion_tokens":2}}\\r\\n\\r\\n',
+  'data: {"choices":[{"delta":{"content":"multi"},"finish_reason":null}]}\\r\\n\\r\\n',
+  'data: {"choices":[{"delta":{"content":" line"},"finish_reason":"stop"}]}\\r\\n\\r\\n'
+]);
+const usageThenContent = await streamContext.testStreamChat("test-model", "hello");
+assert.equal(usageThenContent.answer, "multi line", "usage-only and empty-delta chunks must not terminate or corrupt the answer");
+assert.equal(usageThenContent.finishReason, "stop", "finish_reason from the final content choice should be retained");
+
+mockFetch = async () => sseResponse([
+  'data: {"error":{"message":"HTTP-200 provider error payload"}}\\n\\n'
+]);
+await assert.rejects(
+  streamContext.testStreamChat("test-model", "hello"),
+  /Streaming provider error: HTTP-200 provider error payload/,
+  "JSON error payloads must reject even when delivered in a normal message event"
+);
+
+let releasedAfterReadFailure = false;
+mockFetch = async () => ({
+  ok: true,
+  headers: { get: () => "text/event-stream" },
+  body: {
+    getReader: () => ({
+      read: async () => { throw Error("simulated stream read failure"); },
+      releaseLock: () => { releasedAfterReadFailure = true; }
+    })
+  }
+});
+await assert.rejects(
+  streamContext.testStreamChat("test-model", "hello"),
+  /simulated stream read failure/,
+  "stream read failures should propagate"
+);
+assert.equal(releasedAfterReadFailure, true, "reader lock must be released after a read failure");\n\nmockFetch = async () => jsonResponse({
   choices: [{ message: { content: "non-streaming fallback" } }]
 });
 const fallbackResponse = await streamContext.testStreamChat("test-model", "hello");
