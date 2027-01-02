@@ -39,6 +39,7 @@ assert.equal(normalizedHistory[2].provider.length, 80, "stored provider names mu
 assert.equal(normalizedHistory[2].category.length, 100, "stored categories must be bounded");
 
 const requiredIds = ["provider", "base-url", "api-key", "model-id", "test-prompt", "models-btn", "chat-btn", "benchmark-btn", "status", "output", "copy-report-btn", "copy-feedback"];
+assert.match(html, /Suggested order[\s\S]*Check models[\s\S]*Test a chat request[\s\S]*benchmark streaming/, "first-run guidance must explain the recommended testing sequence");
 for (const id of requiredIds) {
   assert.match(html, new RegExp(`id=["']${id}["']`), `index.html is missing #${id}`);
 }
