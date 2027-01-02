@@ -367,7 +367,7 @@ function saveBenchmarkHistory(results) {
 function renderBenchmarkHistory() {
   const select = $("history-model"), tableBody = $("history-rows"), note = $("history-note"), canvas = $("history-chart");
   if (!select || !tableBody || !note || !canvas) return;
-  const rows = readBenchmarkHistory(), previous = select.value;
+  const rows = readBenchmarkHistory(), previous = select.value;\n  renderStabilityOverview(rows);
   const models = [...new Set(rows.map(row => row.model))].sort();
   select.replaceChildren();
   const all = document.createElement("option"); all.value = "__all__"; all.textContent = "All models"; select.append(all);
@@ -388,6 +388,41 @@ function renderBenchmarkHistory() {
   note.textContent = rows.length
     ? rows.length + " result(s) saved on this device only. Up to " + HISTORY_LIMIT + " model results are retained; API keys, prompts, and response text are never saved."
     : "No history yet. Run “Benchmark models + TTFT” to start tracking performance.";
+}
+
+function renderStabilityOverview(rows) {
+  const body = $("stability-rows");
+  if (!body) return;
+  body.replaceChildren();
+  const groups = new Map();
+  for (const row of rows) {
+    const provider = String(row.provider || "custom");
+    const key = provider + "\\u0000" + row.model;
+    if (!groups.has(key)) groups.set(key, { provider, model: row.model, total: 0, successes: 0, ttfts: [] });
+    const group = groups.get(key);
+    group.total++;
+    if (row.ok) {
+      group.successes++;
+      if (Number.isFinite(row.ttftMs)) group.ttfts.push(row.ttftMs);
+    }
+  }
+  const summaries = [...groups.values()].sort((a, b) =>
+    (b.successes / b.total) - (a.successes / a.total) || b.total - a.total || a.model.localeCompare(b.model));
+  for (const item of summaries) {
+    const tr = document.createElement("tr");
+    const rate = Math.round(item.successes / item.total * 100);
+    const sorted = item.ttfts.slice().sort((a, b) => a - b);
+    const middle = Math.floor(sorted.length / 2);
+    const median = sorted.length ? (sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2) : null;
+    const values = [item.provider, item.model, item.total >= 3 ? rate + "%" : "Provisional · " + rate + "%",
+      item.total, median === null ? "—" : (median / 1000).toFixed(2) + " s"];
+    for (const value of values) { const td = document.createElement("td"); td.textContent = value; tr.append(td); }
+    body.append(tr);
+  }
+  const note = $("stability-note");
+  if (note) note.textContent = summaries.length
+    ? "Grouped by provider and model. Stability is the observed success rate; at least 3 runs are needed before it is treated as a meaningful score. Median TTFT uses successful streaming runs only."
+    : "Run benchmarks to build a local stability comparison. No API requests are made by this summary.";
 }
 
 function drawHistoryChart(canvas, points) {
