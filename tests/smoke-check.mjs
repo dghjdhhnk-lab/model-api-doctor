@@ -29,6 +29,7 @@ const samples = [
   "Authorization: Bearer " + dummyBearer,
   "x-api-key: " + dummyBearer,
   '{"api_key":"' + dummyBearer + '","message":"bad request"}',
+  '{"Authorization":"Bearer arbitrary-secret-value","x-api-key":"another-arbitrary-secret","api_key":"third-arbitrary-secret"}',
   "https://example.test/path?access_token=" + dummyBearer,
   "Google error page mentions " + dummyGeminiKey,
   "GitHub token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456"
@@ -37,6 +38,9 @@ for (const sample of samples) {
   const cleaned = safeDiagnostic(sample, "user-entered-secret");
   assert.ok(!cleaned.includes(dummyBearer), "bearer/API token must be redacted");
   assert.ok(!cleaned.includes(dummyGeminiKey), "Google API key must be redacted");
+  assert.ok(!cleaned.includes("arbitrary-secret-value"), "quoted JSON authorization values must be redacted");
+  assert.ok(!cleaned.includes("another-arbitrary-secret"), "quoted JSON x-api-key values must be redacted");
+  assert.ok(!cleaned.includes("third-arbitrary-secret"), "quoted JSON api_key values must be redacted");
   assert.ok(!cleaned.includes("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456"), "GitHub-style token must be redacted");
 }
 assert.ok(safeDiagnostic("user-entered-secret", "user-entered-secret").includes("[REDACTED API KEY]"),
