@@ -9,6 +9,35 @@ const redactionContext = { URL, URLSearchParams };
 vm.runInNewContext(redactionSource, redactionContext);
 const { safeUrl, safeDiagnostic, safeCsvCell } = redactionContext.ModelApiRedaction;
 
+const historyStart = js.indexOf("function readBenchmarkHistory()");
+const historyEnd = js.indexOf("\n\nfunction saveBenchmarkHistory", historyStart);
+assert.ok(historyStart >= 0 && historyEnd > historyStart, "benchmark history reader is missing");
+const historySource = js.slice(historyStart, historyEnd);
+let storedHistory = "[]";
+const historyContext = {
+  HISTORY_KEY: "history",
+  HISTORY_LIMIT: 200,
+  localStorage: { getItem: () => storedHistory },
+  Date, JSON, Number, Array, String
+};
+vm.runInNewContext(historySource + "\nthis.readBenchmarkHistory = readBenchmarkHistory;", historyContext);
+storedHistory = JSON.stringify([
+  { timestamp: "2027-01-02T00:00:00.000Z", model: " legacy-model ", ok: true },
+  { timestamp: "not-a-date", model: "bad-time", ok: true },
+  { timestamp: "2027-01-02T00:00:00.000Z", model: "bad-number", ok: true, ttftMs: -1, elapsedMs: 999999999 },
+  { timestamp: "2027-01-02T00:00:00.000Z", model: "x".repeat(300), ok: false, provider: "p".repeat(120), category: "c".repeat(120) },
+  { timestamp: "2027-01-02T00:00:00.000Z", model: "", ok: true }
+]);
+const normalizedHistory = historyContext.readBenchmarkHistory();
+assert.equal(normalizedHistory.length, 3, "invalid timestamps and empty model names must be discarded");
+assert.equal(normalizedHistory[0].provider, "custom", "legacy entries without providers should remain compatible");
+assert.equal(normalizedHistory[0].ttftMs, null, "missing TTFT should normalize to null");
+assert.equal(normalizedHistory[1].ttftMs, null, "negative timings must be discarded");
+assert.equal(normalizedHistory[1].elapsedMs, null, "unbounded timings must be discarded");
+assert.equal(normalizedHistory[2].model.length, 160, "stored model names must be bounded");
+assert.equal(normalizedHistory[2].provider.length, 80, "stored provider names must be bounded");
+assert.equal(normalizedHistory[2].category.length, 100, "stored categories must be bounded");
+
 const requiredIds = ["provider", "base-url", "api-key", "model-id", "test-prompt", "models-btn", "chat-btn", "benchmark-btn", "status", "output", "copy-report-btn", "copy-feedback"];
 for (const id of requiredIds) {
   assert.match(html, new RegExp(`id=["']${id}["']`), `index.html is missing #${id}`);
