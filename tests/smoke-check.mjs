@@ -71,3 +71,6 @@ assert.ok(html.includes('id="stability-note"'), "stability explanation is missin
 assert.match(js, /function renderStabilityOverview\s*\(/, "local stability summary is missing");
 assert.match(js, /at least 3 runs/i, "stability score must disclose its minimum sample threshold");
 assert.match(js, /Median TTFT/, "provider/model comparison should report median TTFT");
+assert.match(js, /healthScore = item.total >= 3/, "health score must require at least three runs");
+assert.match(js, /rate \* 0\.7 \+ latencyScore \* 0\.3/, "health score must use documented success and latency weights");
+assert.ok(html.includes("<th>Health</th>"), "health score column is missing");
