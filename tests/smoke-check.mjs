@@ -65,3 +65,9 @@ assert.ok(js.includes("function drawHistoryChart("), "TTFT trend chart is missin
 assert.ok(js.includes("localStorage.setItem(HISTORY_KEY"), "history should be stored locally");
 assert.ok(js.includes("model-api-doctor-history.csv"), "history CSV export is missing");
 assert.ok(js.includes("API keys, prompts, and response text are never saved"), "history privacy notice is missing");
+
+assert.ok(html.includes('id="stability-rows"'), "stability comparison table is missing");
+assert.ok(html.includes('id="stability-note"'), "stability explanation is missing");
+assert.match(js, /function renderStabilityOverview\\s*\\(/, "local stability summary is missing");
+assert.match(js, /at least 3 runs/i, "stability score must disclose its minimum sample threshold");
+assert.match(js, /Median TTFT/, "provider/model comparison should report median TTFT");
