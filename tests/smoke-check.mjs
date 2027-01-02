@@ -76,3 +76,8 @@ assert.match(js, /Median TTFT/, "provider/model comparison should report median 
 assert.match(js, /healthScore = item.total >= 3/, "health score must require at least three runs");
 assert.match(js, /rate \* 0\.7 \+ latencyScore \* 0\.3/, "health score must use documented success and latency weights");
 assert.ok(html.includes("<th>Health</th>"), "health score column is missing");
+
+assert.match(js, /function buildShareReport\\s*\\(/, "shareable AI/support report builder is missing");
+assert.match(js, /API key: \\[NOT INCLUDED\\]/, "shareable report must explicitly exclude API keys");
+assert.match(js, /Provider preset:/, "shareable report should include provider context");
+assert.match(js, /API base URL:/, "shareable report should include a redacted endpoint context");
