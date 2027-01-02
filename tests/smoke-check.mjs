@@ -60,6 +60,9 @@ assert.match(js, /does not prove the API key is invalid/, "network errors must n
 assert.ok(js.includes("Provider response (redacted):"), "provider diagnostic output should be marked as redacted");
 assert.ok(js.includes("navigator.clipboard.writeText(report)"), "copy report action must use the clipboard API");
 assert.ok(js.includes("safeDiagnostic(output.textContent)"), "copied report must be redacted");
+assert.ok(js.includes("output.textContent = safeDiagnostic(message)"), "visible diagnostic output must be redacted before display");
+assert.ok(js.includes('"Provider preset: " + safeDiagnostic(provider)'), "provider label in share report must be redacted");
+assert.ok(js.includes('"Model: " + safeDiagnostic(model)'), "model label in share report must be redacted");
 assert.ok(js.includes('copyReportButton.disabled = kind === "working"'), "copy must be disabled while a test is running");
 assert.ok(js.includes('const customModel = $("model-id").value.trim()'), "custom model ID must override automatic model selection");
 assert.ok(js.includes('const prompt = $("test-prompt").value.trim()'), "custom test prompt must be supported");
