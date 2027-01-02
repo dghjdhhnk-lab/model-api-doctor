@@ -113,6 +113,10 @@ assert.ok(js.includes("eventLines") && js.includes('line.startsWith("data:")'), 
 assert.ok(js.includes('.join("\\n")'), "SSE parser must combine multi-line data fields before JSON parsing");
 assert.ok(js.includes('if (line === "") dispatchEvent()'), "SSE parser must dispatch complete events on blank lines");
 
+assert.ok(js.includes('line.startsWith("event:")'), "SSE parser must recognize named event types");
+assert.ok(js.includes('type === "error" || chunk?.error'), "SSE parser must surface provider error events and error payloads");
+assert.ok(js.includes('streamReader?.releaseLock()'), "SSE reader lock must be released after completion or failure");
+
 console.log("Smoke checks passed.");
 
 assert.match(js, /async function streamChat\s*\(/, "streaming chat benchmark is missing");
