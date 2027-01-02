@@ -335,6 +335,91 @@ function benchmarkFailure(e) {
   return { status, category, advice, providerDetail };
 }
 
+
+const HISTORY_KEY = "model-api-doctor-benchmark-history-v1";
+const HISTORY_LIMIT = 200;
+
+function readBenchmarkHistory() {
+  try {
+    const rows = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    return Array.isArray(rows) ? rows.filter(row => row && typeof row.model === "string" && typeof row.timestamp === "string" && typeof row.ok === "boolean").slice(-HISTORY_LIMIT) : [];
+  } catch { return []; }
+}
+
+function saveBenchmarkHistory(results) {
+  const provider = $("provider").value || "custom";
+  const now = new Date().toISOString();
+  const additions = results.map(row => ({
+    timestamp: now, provider, model: String(row.model).slice(0, 160), ok: Boolean(row.ok),
+    category: row.ok ? (row.streaming ? "Streaming" : "Non-streaming") : String(row.category || "Failed").slice(0, 100),
+    ttftMs: row.ok && row.streaming && Number.isFinite(row.ttft) ? Math.round(row.ttft) : null,
+    elapsedMs: row.ok && Number.isFinite(row.elapsed) ? Math.round(row.elapsed) : null
+  }));
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify([...readBenchmarkHistory(), ...additions].slice(-HISTORY_LIMIT)));
+    renderBenchmarkHistory();
+  } catch {
+    const note = $("history-note");
+    if (note) note.textContent = "Browser storage is unavailable or full. This run was not saved.";
+  }
+}
+
+function renderBenchmarkHistory() {
+  const select = $("history-model"), tableBody = $("history-rows"), note = $("history-note"), canvas = $("history-chart");
+  if (!select || !tableBody || !note || !canvas) return;
+  const rows = readBenchmarkHistory(), previous = select.value;
+  const models = [...new Set(rows.map(row => row.model))].sort();
+  select.replaceChildren();
+  const all = document.createElement("option"); all.value = "__all__"; all.textContent = "All models"; select.append(all);
+  for (const model of models) { const option = document.createElement("option"); option.value = model; option.textContent = model; select.append(option); }
+  select.value = models.includes(previous) ? previous : (models[0] || "__all__");
+  const filtered = rows.filter(row => select.value === "__all__" || row.model === select.value);
+  const points = filtered.filter(row => row.ok && Number.isFinite(row.ttftMs)).slice(-30);
+  drawHistoryChart(canvas, points);
+  tableBody.replaceChildren();
+  for (const row of filtered.slice(-12).reverse()) {
+    const tr = document.createElement("tr");
+    const values = [new Date(row.timestamp).toLocaleString(), row.model, row.ok ? "Success" : row.category,
+      row.ttftMs === null ? "—" : (row.ttftMs / 1000).toFixed(2) + " s",
+      row.elapsedMs === null ? "—" : (row.elapsedMs / 1000).toFixed(2) + " s"];
+    for (const value of values) { const td = document.createElement("td"); td.textContent = value; tr.append(td); }
+    tableBody.append(tr);
+  }
+  note.textContent = rows.length
+    ? rows.length + " result(s) saved on this device only. Up to " + HISTORY_LIMIT + " model results are retained; API keys, prompts, and response text are never saved."
+    : "No history yet. Run “Benchmark models + TTFT” to start tracking performance.";
+}
+
+function drawHistoryChart(canvas, points) {
+  const width = Math.max(300, canvas.clientWidth || 300), height = 220, ratio = Math.max(1, window.devicePixelRatio || 1);
+  canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio); canvas.style.height = height + "px";
+  const ctx = canvas.getContext("2d"); if (!ctx) return; ctx.scale(ratio, ratio); ctx.clearRect(0, 0, width, height);
+  const left = 48, right = 14, top = 18, bottom = 34, plotW = width - left - right, plotH = height - top - bottom;
+  ctx.font = "12px system-ui, sans-serif"; ctx.fillStyle = "#a5b0c8"; ctx.strokeStyle = "#34415d"; ctx.lineWidth = 1;
+  if (!points.length) { ctx.fillText("No successful TTFT measurements yet", left, height / 2); return; }
+  const max = Math.max(1, ...points.map(point => point.ttftMs)) * 1.15;
+  for (let tick = 0; tick <= 4; tick++) { const y = top + plotH * tick / 4; ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(width - right, y); ctx.stroke(); ctx.fillText((max * (1 - tick / 4) / 1000).toFixed(1) + "s", 4, y + 4); }
+  ctx.strokeStyle = "#8b9cff"; ctx.fillStyle = "#8b9cff"; ctx.lineWidth = 2; ctx.beginPath();
+  points.forEach((point, index) => { const x = points.length === 1 ? left + plotW / 2 : left + plotW * index / (points.length - 1); const y = top + plotH * (1 - point.ttftMs / max); if (index === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+  ctx.stroke();
+  points.forEach((point, index) => { const x = points.length === 1 ? left + plotW / 2 : left + plotW * index / (points.length - 1); const y = top + plotH * (1 - point.ttftMs / max); ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill(); });
+  ctx.fillStyle = "#a5b0c8"; ctx.fillText("Older", left, height - 8); ctx.fillText("Newer", width - right - 38, height - 8);
+}
+
+$("history-model")?.addEventListener("change", renderBenchmarkHistory);
+$("history-clear-btn")?.addEventListener("click", () => {
+  if (!window.confirm("Clear all locally saved benchmark history on this device?")) return;
+  try { localStorage.removeItem(HISTORY_KEY); } catch {}
+  renderBenchmarkHistory();
+});
+$("history-export-btn")?.addEventListener("click", () => {
+  const rows = readBenchmarkHistory(), header = ["timestamp","provider","model","success","category","ttft_ms","full_response_ms"];
+  const csv = [header, ...rows.map(row => [row.timestamp,row.provider,row.model,row.ok,row.category,row.ttftMs ?? "",row.elapsedMs ?? ""])]
+    .map(row => row.map(value => '"' + String(value).replace(/"/g, '""') + '"').join(",")).join("\n");
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8"}), url = URL.createObjectURL(blob);
+  const link = document.createElement("a"); link.href = url; link.download = "model-api-doctor-history.csv"; link.click(); URL.revokeObjectURL(url);
+});
+
 async function benchmarkModels() {
   result("working", "Step 1/2: retrieving available models…");
   await paint();
@@ -377,6 +462,7 @@ async function benchmarkModels() {
       results.push({ model, ok: true, streaming: true, ttft: measured.ttft, elapsed: measured.elapsed });
     }
   }
+  saveBenchmarkHistory(results);
   const passed = results.filter(row => row.ok).length;
   const ranked = results.filter(row => row.ok && row.streaming && row.ttft !== null)
     .sort((x, y) => x.ttft - y.ttft);
@@ -491,3 +577,6 @@ chatButton.addEventListener("click", () => run(async () => {
 }));
 
 benchmarkButton.addEventListener("click", () => run(benchmarkModels));
+
+renderBenchmarkHistory();
+window.addEventListener("resize", renderBenchmarkHistory);
