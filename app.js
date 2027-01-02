@@ -478,8 +478,22 @@ function drawHealthHistoryChart(canvas, rows) {
     const x = points.length === 1 ? left + plotW / 2 : left + plotW * index / (points.length - 1);
     const y = top + plotH * (1 - point.score / 100);
     ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#dce3ff"; ctx.textAlign = x > width - 64 ? "right" : "left";
+    ctx.fillText(point.score + "/100", x + (x > width - 64 ? -7 : 7), Math.max(top + 12, y - 9));
+    ctx.fillStyle = "#8b9cff";
   });
-  ctx.fillStyle = "#a5b0c8"; ctx.fillText("Older", left, height - 8); ctx.fillText("Newer", width - right - 38, height - 8);
+  ctx.fillStyle = "#a5b0c8"; ctx.textAlign = "left";
+  const dateLabel = value => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "" : date.toLocaleTimeString([], {hour:"2-digit", minute:"2-digit"});
+  };
+  if (points.length === 1) {
+    ctx.fillText(dateLabel(points[0].timestamp), left + plotW / 2 - 18, height - 8);
+  } else {
+    ctx.fillText(dateLabel(points[0].timestamp), left, height - 8);
+    const lastLabel = dateLabel(points[points.length - 1].timestamp);
+    ctx.textAlign = "right"; ctx.fillText(lastLabel, width - right, height - 8);
+  }
 }
 
 function drawHistoryChart(canvas, points) {
