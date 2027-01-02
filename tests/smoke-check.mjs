@@ -52,7 +52,7 @@ assert.ok(!js.includes("sessionStorage."), "sessionStorage must not be used for 
 assert.ok(!js.includes('localStorage.setItem("api-key"'), "API keys must never be written to local storage");
 assert.equal(safeCsvCell("normal model"), '"normal model"', "ordinary CSV values should remain readable");
 assert.equal(safeCsvCell('say "hello"'), '"say ""hello"""', "CSV quotes must be escaped");
-for (const dangerous of ["=1+1", "+SUM(A1:A2)", "-1+2", "@cmd", "  =1+1", "\\t=1+1", "\\r=1+1"]) {
+for (const dangerous of ["=1+1", "+SUM(A1:A2)", "-1+2", "@cmd", "  =1+1", "\t=1+1", "\r=1+1"]) {
   const cell = safeCsvCell(dangerous);
   assert.ok(cell.startsWith("\"'"), "spreadsheet formula-like CSV cells must be prefixed with an apostrophe");
 }
