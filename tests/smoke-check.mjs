@@ -7,7 +7,7 @@ const js = readFileSync("app.js", "utf8");
 const redactionSource = readFileSync("redaction.js", "utf8");
 const redactionContext = { URL, URLSearchParams };
 vm.runInNewContext(redactionSource, redactionContext);
-const { safeUrl, safeDiagnostic } = redactionContext.ModelApiRedaction;
+const { safeUrl, safeDiagnostic, safeCsvCell } = redactionContext.ModelApiRedaction;
 
 const requiredIds = ["provider", "base-url", "api-key", "model-id", "test-prompt", "models-btn", "chat-btn", "benchmark-btn", "status", "output", "copy-report-btn", "copy-feedback"];
 for (const id of requiredIds) {
@@ -50,6 +50,12 @@ assert.match(js, /25_?000|25000/, "request timeout should remain configured");
 assert.match(js, /const HISTORY_KEY = "model-api-doctor-benchmark-history-v1"/, "dedicated benchmark history store is missing");
 assert.ok(!js.includes("sessionStorage."), "sessionStorage must not be used for credentials");
 assert.ok(!js.includes('localStorage.setItem("api-key"'), "API keys must never be written to local storage");
+assert.equal(safeCsvCell("normal model"), '"normal model"', "ordinary CSV values should remain readable");
+assert.equal(safeCsvCell('say "hello"'), '"say ""hello"""', "CSV quotes must be escaped");
+for (const dangerous of ["=1+1", "+SUM(A1:A2)", "-1+2", "@cmd", "  =1+1", "\\t=1+1", "\\r=1+1"]) {
+  const cell = safeCsvCell(dangerous);
+  assert.ok(cell.startsWith('"\\'"), "spreadsheet formula-like CSV cells must be prefixed with an apostrophe");
+}
 
 for (const provider of ["openai", "gemini", "deepseek", "openrouter", "groq", "mistral", "siliconflow"]) {
   assert.ok(html.includes('<option value="' + provider + '">'), "missing provider preset: " + provider);
@@ -100,7 +106,7 @@ assert.ok(js.includes("function drawHistoryChart("), "TTFT trend chart is missin
 assert.ok(js.includes('ctx.fillText(point.score + "/100"'), "health trend should label each score");
 assert.ok(js.includes("dateLabel(points[0].timestamp)"), "health trend should show time labels");
 assert.ok(js.includes("localStorage.setItem(HISTORY_KEY"), "history should be stored locally");
-assert.ok(js.includes("model-api-doctor-history.csv"), "history CSV export is missing");
+assert.ok(js.includes("model-api-doctor-history.csv"), "history CSV export is missing");\nassert.ok(js.includes(".map(row => row.map(safeCsvCell).join(","))"), "CSV export must neutralize spreadsheet formula injection");
 assert.ok(js.includes("API keys, prompts, and response text are never saved"), "history privacy notice is missing");
 
 assert.ok(html.includes('id="stability-rows"'), "stability comparison table is missing");
