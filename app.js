@@ -5,6 +5,7 @@ const copyReportButton = $("copy-report-btn");
 const copyFeedback = $("copy-feedback");
 const modelsButton = $("models-btn");
 const chatButton = $("chat-btn");
+const benchmarkButton = $("benchmark-btn");
 const providerSelect = $("provider");
 const baseUrlInput = $("base-url");
 const providerBases = {
@@ -192,10 +193,10 @@ async function request(path, options = {}) {
 }
 
 async function run(task) {
-  modelsButton.disabled = chatButton.disabled = true;
+  modelsButton.disabled = chatButton.disabled = benchmarkButton.disabled = true;
   try { await task(); }
   catch (e) { result("bad", explain(e)); }
-  finally { modelsButton.disabled = chatButton.disabled = false; }
+  finally { modelsButton.disabled = chatButton.disabled = benchmarkButton.disabled = false; }
 }
 
 function chatCandidates(models) {
@@ -210,7 +211,127 @@ function chatCandidates(models) {
     ...usable.filter(id => /(^gpt-|^o[1-9]-|^gemini.*(flash|pro))/i.test(id)),
     ...usable
   ];
-  return ranked.filter((id, i, all) => all.indexOf(id) === i).slice(0, 3);
+  return ranked.filter((id, i, all) => all.indexOf(id) === i).slice(0, 5);
+}
+
+
+async function streamChat(model, prompt) {
+  const { base, key } = settings();
+  const headers = { Accept: "text/event-stream, application/json", "Content-Type": "application/json" };
+  if (key) headers.Authorization = "Bearer " + key;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25000);
+  const started = performance.now();
+  let response;
+  try {
+    response = await fetch(base + "/chat/completions", {
+      method: "POST", headers, signal: controller.signal,
+      body: JSON.stringify({ model, messages: [{ role: "user", content: prompt }], stream: true })
+    });
+    if (!response.ok) {
+      const raw = await response.text();
+      let body;
+      try { body = raw ? JSON.parse(raw) : {}; } catch { body = { raw: raw.slice(0, 1200) }; }
+      const detail = body?.error?.message || body?.message || body?.raw || response.statusText;
+      const err = Error("HTTP " + response.status + ": " + detail);
+      err.httpStatus = response.status;
+      err.responseBody = body;
+      err.requestUrl = base + "/chat/completions";
+      throw err;
+    }
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("text/event-stream")) {
+      const raw = await response.text();
+      let body;
+      try { body = raw ? JSON.parse(raw) : {}; } catch { body = { raw }; }
+      const answer = body?.choices?.[0]?.message?.content;
+      return { answer: typeof answer === "string" ? answer : "", elapsed: performance.now() - started, ttft: null, streaming: false };
+    }
+    if (!response.body) throw Error("The server declared an event stream but the browser could not read its response body.");
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let pending = "";
+    let answer = "";
+    let ttft = null;
+    let done = false;
+    const consume = line => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) return;
+      const payload = trimmed.slice(5).trim();
+      if (!payload || payload === "[DONE]") return;
+      let chunk;
+      try { chunk = JSON.parse(payload); } catch { return; }
+      const delta = chunk?.choices?.[0]?.delta?.content;
+      const piece = typeof delta === "string" ? delta :
+        Array.isArray(delta) ? delta.map(part => typeof part === "string" ? part : part?.text || "").join("") : "";
+      if (piece) {
+        if (ttft === null) ttft = performance.now() - started;
+        answer += piece;
+      }
+    };
+    while (!done) {
+      const part = await reader.read();
+      pending += decoder.decode(part.value || new Uint8Array(), { stream: !part.done });
+      const lines = pending.split(/\r?\n/);
+      pending = lines.pop() || "";
+      lines.forEach(consume);
+      done = part.done;
+    }
+    if (pending) consume(pending);
+    return { answer, elapsed: performance.now() - started, ttft, streaming: true };
+  } catch (e) {
+    if (e.name === "AbortError") throw Error("Streaming request timed out after 25 seconds: " + safeUrl(base + "/chat/completions"));
+    throw e;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function benchmarkModels() {
+  result("working", "Step 1/2: retrieving available models…");
+  await paint();
+  const modelsStarted = performance.now();
+  const listing = await request("/models");
+  const modelsElapsed = performance.now() - modelsStarted;
+  const models = Array.isArray(listing.data) ? listing.data : [];
+  const customModel = $("model-id").value.trim();
+  const candidates = (customModel ? [customModel] : chatCandidates(models)).slice(0, 5);
+  if (!candidates.length) throw Error("The /models endpoint returned no suitable chat model. Enter a model ID manually or check the provider's model list.");
+  const prompt = $("test-prompt").value.trim() || "Reply with exactly the word OK. Do not add anything else.";
+  const rows = [];
+  for (let i = 0; i < candidates.length; i++) {
+    const model = candidates[i];
+    result("working", "Step 2/2: streaming test " + (i + 1) + "/" + candidates.length + " — " + model);
+    await paint();
+    try {
+      const measured = await streamChat(model, prompt);
+      if (!measured.answer.trim()) {
+        rows.push("✗ " + model + " — request accepted, but no text delta was received.");
+      } else if (!measured.streaming) {
+        rows.push("! " + model + " — chat works (" + (measured.elapsed / 1000).toFixed(2) + " s), but streaming was not returned; TTFT unavailable.");
+      } else {
+        rows.push("✓ " + model + " — TTFT " + (measured.ttft === null ? "not observed" : (measured.ttft / 1000).toFixed(2) + " s") +
+          " · full response " + (measured.elapsed / 1000).toFixed(2) + " s");
+      }
+    } catch (e) {
+      const safe = safeDiagnostic(e?.message || e).replace(/\s+/g, " ").slice(0, 220);
+      rows.push("✗ " + model + " — " + safe);
+    }
+  }
+  const passed = rows.filter(row => row.startsWith("✓") || row.startsWith("!")).length;
+  const report = [
+    "MULTI-MODEL STREAMING & COMPATIBILITY CHECK",
+    "Models endpoint: OK (" + models.length + " model(s), " + (modelsElapsed / 1000).toFixed(2) + " s)",
+    "Models tested: " + candidates.length + " (maximum 5 per run)",
+    "Streaming/chat checks passed or partially passed: " + passed + "/" + candidates.length,
+    "",
+    ...rows,
+    "",
+    "TTFT is measured from sending the streaming request until the first non-empty content delta arrives.",
+    "Full response time is measured until the HTTP stream ends. These are browser-observed timings and include network latency.",
+    "A successful streaming check confirms this tested model accepted the OpenAI-compatible streaming chat format; it does not certify every optional API parameter."
+  ];
+  result(passed ? "good" : "bad", report.join("\n"));
 }
 
 modelsButton.addEventListener("click", () => run(async () => {
@@ -290,3 +411,5 @@ chatButton.addEventListener("click", () => run(async () => {
     "\n• Total test: " + ((modelsElapsed + chatElapsed) / 1000).toFixed(2) + " s" +
     "\n\nTiming measures the full HTTP response, not first-token latency. HTTP request completed successfully.");
 }));
+
+benchmarkButton.addEventListener("click", () => run(benchmarkModels));
