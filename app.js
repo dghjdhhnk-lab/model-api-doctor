@@ -249,7 +249,7 @@ async function streamChat(model, prompt) {
       throw err;
     }
     const contentType = response.headers.get("content-type") || "";
-    if (!contentType.includes("text/event-stream")) {
+    if (!contentType.toLowerCase().includes("text/event-stream")) {
       const raw = await response.text();
       let body;
       try { body = raw ? JSON.parse(raw) : {}; } catch { body = { raw }; }
@@ -260,16 +260,19 @@ async function streamChat(model, prompt) {
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let pending = "";
+    let eventLines = [];
     let answer = "";
     let ttft = null;
     let done = false;
-    const consume = line => {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith("data:")) return;
-      const payload = trimmed.slice(5).trim();
-      if (!payload || payload === "[DONE]") return;
+    const dispatchEvent = () => {
+      const data = eventLines
+        .filter(line => line.startsWith("data:"))
+        .map(line => line.slice(5).replace(/^ /, ""))
+        .join("\n");
+      eventLines = [];
+      if (!data || data === "[DONE]") return;
       let chunk;
-      try { chunk = JSON.parse(payload); } catch { return; }
+      try { chunk = JSON.parse(data); } catch { return; }
       const delta = chunk?.choices?.[0]?.delta?.content;
       const piece = typeof delta === "string" ? delta :
         Array.isArray(delta) ? delta.map(part => typeof part === "string" ? part : part?.text || "").join("") : "";
@@ -283,10 +286,14 @@ async function streamChat(model, prompt) {
       pending += decoder.decode(part.value || new Uint8Array(), { stream: !part.done });
       const lines = pending.split(/\r?\n/);
       pending = lines.pop() || "";
-      lines.forEach(consume);
+      for (const line of lines) {
+        if (line === "") dispatchEvent();
+        else if (!line.startsWith(":")) eventLines.push(line);
+      }
       done = part.done;
     }
-    if (pending) consume(pending);
+    if (pending) eventLines.push(pending);
+    dispatchEvent();
     return { answer, elapsed: performance.now() - started, ttft, streaming: true };
   } catch (e) {
     if (e.name === "AbortError") {
