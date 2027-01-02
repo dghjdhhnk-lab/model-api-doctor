@@ -14,6 +14,7 @@ When an API request fails, a generic error is rarely enough to explain what went
 - **Endpoint and model checks:** verify the API endpoint and retrieve the provider's model list.
 - **Chat request diagnostics:** test an automatically selected or manually specified model with a customizable prompt.
 - **Streaming benchmarks:** measure time to first non-empty content delta (TTFT) and total stream duration for up to five models.
+- **Stream completion checks:** treat `[DONE]` or a non-null `finish_reason` as completion; streams that end without either are reported as potentially incomplete instead of being counted as successful. Providers should follow the OpenAI-compatible SSE completion convention.
 - **Failure explanations:** classify common network, CORS/TLS, timeout, authentication, permission, endpoint, model, rate-limit, quota, and provider errors.
 - **Local benchmark history:** keep up to 200 model results in the browser, with per-model TTFT trends and provider/model comparisons.
 - **Transparent health heuristic:** compare observed success rate and TTFT latency. Scores require at least three runs and a successful streaming sample; this is a project-defined heuristic, not an official provider rating.
