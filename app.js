@@ -266,6 +266,8 @@ async function streamChat(model, prompt) {
     let eventType = "message";
     let answer = "";
     let ttft = null;
+    let finishReason = null;
+    let sawDoneMarker = false;
     let done = false;
     const dispatchEvent = () => {
       const data = eventLines
@@ -275,7 +277,8 @@ async function streamChat(model, prompt) {
       const type = eventType;
       eventLines = [];
       eventType = "message";
-      if (!data || data === "[DONE]") return;
+      if (!data) return;
+      if (data === "[DONE]") { sawDoneMarker = true; return; }
       let chunk;
       try { chunk = JSON.parse(data); } catch {
         if (type === "error") throw Error("The provider sent an unreadable streaming error event.");
@@ -287,7 +290,9 @@ async function streamChat(model, prompt) {
         err.responseBody = chunk;
         throw err;
       }
-      const delta = chunk?.choices?.[0]?.delta?.content;
+      const choice = chunk?.choices?.[0];
+      if (choice?.finish_reason) finishReason = choice.finish_reason;
+      const delta = choice?.delta?.content;
       const piece = typeof delta === "string" ? delta :
         Array.isArray(delta) ? delta.map(part => typeof part === "string" ? part : part?.text || "").join("") : "";
       if (piece) {
@@ -312,7 +317,12 @@ async function streamChat(model, prompt) {
       else if (!pending.startsWith(":")) eventLines.push(pending);
     }
     dispatchEvent();
-    return { answer, elapsed: performance.now() - started, ttft, streaming: true };
+    if (!sawDoneMarker && !finishReason) {
+      const incompleteError = Error("The provider closed the event stream without a [DONE] marker or finish_reason; the response may be incomplete.");
+      incompleteError.failureType = "incomplete_stream";
+      throw incompleteError;
+    }
+    return { answer, elapsed: performance.now() - started, ttft, streaming: true, complete: true, finishReason };
   } catch (e) {
     if (e.name === "AbortError") {
       const timeoutError = Error("Streaming request timed out after 25 seconds: " + safeUrl(base + "/chat/completions"));
