@@ -233,6 +233,7 @@ async function streamChat(model, prompt) {
   const started = performance.now();
   let response;
   let streamReader;
+  let streamFinished = false;
   try {
     response = await fetch(base + "/chat/completions", {
       method: "POST", headers, signal: controller.signal,
@@ -270,7 +271,6 @@ async function streamChat(model, prompt) {
     let sawDoneMarker = false;
     let done = false;
     // Track whether the reader reached EOF so error paths cancel the stream.
-    let streamFinished = false;
     const dispatchEvent = () => {
       const data = eventLines
         .filter(line => line.startsWith("data:"))
