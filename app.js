@@ -311,11 +311,11 @@ async function streamChat(model, prompt) {
       let lineStart = 0;
       for (let i = 0; i < pending.length; i++) {
         const char = pending[i];
-        if (char !== "\\r" && char !== "\\n") continue;
+        if (char !== "\r" && char !== "\n") continue;
         // A CR at the end of a network chunk may be the first half of CRLF.
-        if (char === "\\r" && i === pending.length - 1 && !part.done) break;
+        if (char === "\r" && i === pending.length - 1 && !part.done) break;
         processLine(pending.slice(lineStart, i));
-        if (char === "\\r" && pending[i + 1] === "\\n") i++;
+        if (char === "\r" && pending[i + 1] === "\n") i++;
         lineStart = i + 1;
       }
       pending = pending.slice(lineStart);
