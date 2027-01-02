@@ -62,7 +62,7 @@ copyReportButton.addEventListener("click", async () => {
   }
 });
 
-const { safeUrl, safeDiagnostic: redactDiagnostic } = window.ModelApiRedaction;
+const { safeUrl, safeDiagnostic: redactDiagnostic, safeCsvCell } = window.ModelApiRedaction;
 const safeDiagnostic = value => redactDiagnostic(value, $("api-key").value.trim());
 
 function settings() {
@@ -522,7 +522,7 @@ $("history-clear-btn")?.addEventListener("click", () => {
 $("history-export-btn")?.addEventListener("click", () => {
   const rows = readBenchmarkHistory(), header = ["timestamp","provider","model","success","category","ttft_ms","full_response_ms"];
   const csv = [header, ...rows.map(row => [row.timestamp,row.provider,row.model,row.ok,row.category,row.ttftMs ?? "",row.elapsedMs ?? ""])]
-    .map(row => row.map(value => '"' + String(value).replace(/"/g, '""') + '"').join(",")).join("\n");
+    .map(row => row.map(safeCsvCell).join(",")).join("\n");
   const blob = new Blob([csv], {type:"text/csv;charset=utf-8"}), url = URL.createObjectURL(blob);
   const link = document.createElement("a"); link.href = url; link.download = "model-api-doctor-history.csv"; link.click(); URL.revokeObjectURL(url);
 });
