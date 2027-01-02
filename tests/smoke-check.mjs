@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const html = readFileSync("index.html", "utf8");
 const js = readFileSync("app.js", "utf8");
 
-const requiredIds = ["provider", "base-url", "api-key", "model-id", "test-prompt", "models-btn", "chat-btn", "status", "output", "copy-report-btn", "copy-feedback"];
+const requiredIds = ["provider", "base-url", "api-key", "model-id", "test-prompt", "models-btn", "chat-btn", "benchmark-btn", "status", "output", "copy-report-btn", "copy-feedback"];
 for (const id of requiredIds) {
   assert.match(html, new RegExp(`id=["']${id}["']`), `index.html is missing #${id}`);
 }
@@ -38,3 +38,9 @@ assert.ok(js.includes("performance.now()"), "response timing must use a monotoni
 assert.ok(js.includes("not first-token latency"), "timing report must explain that it is not TTFT");
 
 console.log("Smoke checks passed.");
+
+assert.match(js, /async function streamChat\s*\(/, "streaming chat benchmark is missing");
+assert.match(js, /stream:\s*true/, "benchmark must request streaming responses");
+assert.match(js, /TTFT/, "benchmark must report first-token latency");
+assert.match(js, /slice\(0, 5\)/, "automatic benchmark should be capped at five models");
+assert.match(html, /Benchmark models \+ TTFT/, "benchmark control is missing");
