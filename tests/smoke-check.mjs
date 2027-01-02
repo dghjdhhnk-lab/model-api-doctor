@@ -106,7 +106,8 @@ assert.ok(js.includes("function drawHistoryChart("), "TTFT trend chart is missin
 assert.ok(js.includes('ctx.fillText(point.score + "/100"'), "health trend should label each score");
 assert.ok(js.includes("dateLabel(points[0].timestamp)"), "health trend should show time labels");
 assert.ok(js.includes("localStorage.setItem(HISTORY_KEY"), "history should be stored locally");
-assert.ok(js.includes("model-api-doctor-history.csv"), "history CSV export is missing");\nassert.ok(js.includes(".map(row => row.map(safeCsvCell).join(","))"), "CSV export must neutralize spreadsheet formula injection");
+assert.ok(js.includes("model-api-doctor-history.csv"), "history CSV export is missing");
+assert.ok(js.includes('.map(row => row.map(safeCsvCell).join(","))'), "CSV export must neutralize spreadsheet formula injection");
 assert.ok(js.includes("API keys, prompts, and response text are never saved"), "history privacy notice is missing");
 
 assert.ok(html.includes('id="stability-rows"'), "stability comparison table is missing");
