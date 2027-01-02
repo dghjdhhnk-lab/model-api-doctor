@@ -1,8 +1,13 @@
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 
 const html = readFileSync("index.html", "utf8");
 const js = readFileSync("app.js", "utf8");
+const redactionSource = readFileSync("redaction.js", "utf8");
+const redactionContext = { URL, URLSearchParams };
+vm.runInNewContext(redactionSource, redactionContext);
+const { safeUrl, safeDiagnostic } = redactionContext.ModelApiRedaction;
 
 const requiredIds = ["provider", "base-url", "api-key", "model-id", "test-prompt", "models-btn", "chat-btn", "benchmark-btn", "status", "output", "copy-report-btn", "copy-feedback"];
 for (const id of requiredIds) {
@@ -11,8 +16,31 @@ for (const id of requiredIds) {
 
 assert.match(html, /id=["']api-key["'][^>]*type=["']password["']/i,
   "API key input must be a password field");
-assert.match(js, /function safeUrl\s*\(/, "URL redaction helper is missing");
-assert.match(js, /function safeDiagnostic\s*\(/, "diagnostic redaction helper is missing");
+assert.match(js, /window\.ModelApiRedaction/, "app must load the tested redaction helpers");
+assert.match(html, /redaction\.js\?v=/, "redaction helper script must load before the app");
+assert.match(redactionSource, /function safeUrl\s*\(/, "URL redaction helper is missing");
+assert.match(redactionSource, /function safeDiagnostic\s*\(/, "diagnostic redaction helper is missing");
+const dummyGeminiKey = "AIzaSyDUMMYabcdefghijklmnopqrstuvwxyz123456";
+const redactedUrl = safeUrl("https://generativelanguage.googleapis.com/v1beta/openai?key=" + dummyGeminiKey);
+assert.ok(!redactedUrl.includes(dummyGeminiKey), "Gemini key query parameter must be redacted");
+assert.match(redactedUrl, /key=%5BREDACTED%5D/, "Gemini key placeholder must remain visible");
+const dummyBearer = "sk-dummySecretValue123456789";
+const samples = [
+  "Authorization: Bearer " + dummyBearer,
+  "x-api-key: " + dummyBearer,
+  '{"api_key":"' + dummyBearer + '","message":"bad request"}',
+  "https://example.test/path?access_token=" + dummyBearer,
+  "Google error page mentions " + dummyGeminiKey,
+  "GitHub token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456"
+];
+for (const sample of samples) {
+  const cleaned = safeDiagnostic(sample, "user-entered-secret");
+  assert.ok(!cleaned.includes(dummyBearer), "bearer/API token must be redacted");
+  assert.ok(!cleaned.includes(dummyGeminiKey), "Google API key must be redacted");
+  assert.ok(!cleaned.includes("ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456"), "GitHub-style token must be redacted");
+}
+assert.ok(safeDiagnostic("user-entered-secret", "user-entered-secret").includes("[REDACTED API KEY]"),
+  "the currently entered API key must be redacted");
 assert.match(js, /AbortController/, "requests should support cancellation and timeout");
 assert.match(js, /25_?000|25000/, "request timeout should remain configured");
 assert.match(js, /const HISTORY_KEY = "model-api-doctor-benchmark-history-v1"/, "dedicated benchmark history store is missing");
