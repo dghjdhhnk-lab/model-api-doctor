@@ -219,7 +219,29 @@ await assert.rejects(
   /simulated stream read failure/,
   "stream read failures should propagate"
 );
+
 assert.equal(releasedAfterReadFailure, true, "reader lock must be released after a read failure");
+
+let cancelledAfterProviderError = false;
+let releasedAfterProviderError = false;
+mockFetch = async () => ({
+  ok: true,
+  headers: { get: () => "text/event-stream" },
+  body: {
+    getReader: () => ({
+      read: async () => ({ value: new TextEncoder().encode('data: {"error":{"message":"stop now"}}\\n\\n'), done: false }),
+      cancel: async () => { cancelledAfterProviderError = true; },
+      releaseLock: () => { releasedAfterProviderError = true; }
+    })
+  }
+});
+await assert.rejects(
+  streamContext.testStreamChat("test-model", "hello"),
+  /Streaming provider error: stop now/,
+  "provider error events should abort the stream"
+);
+assert.equal(cancelledAfterProviderError, true, "reader should be cancelled after a provider error");
+assert.equal(releasedAfterProviderError, true, "reader lock should be released after a provider error");
 
 mockFetch = async () => jsonResponse({
   choices: [{ message: { content: "non-streaming fallback" } }]
